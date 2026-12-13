@@ -85,6 +85,7 @@ class DocumentsProvider extends ChangeNotifier {
 
   /// Persists all pages staged in [session] into either an existing or new document.
   Future<ScanDocument> saveSession(ScanSessionProvider session) async {
+    await session.waitForAllProcessed();
     final staged = session.pages;
     if (staged.isEmpty) {
       throw StateError('No pages staged in session');
@@ -104,6 +105,7 @@ class DocumentsProvider extends ChangeNotifier {
       );
     }
 
+    final customTitle = session.documentTitle.trim();
     late final ScanDocument result;
     if (existingIdx >= 0) {
       final current = _documents[existingIdx];
@@ -115,7 +117,9 @@ class DocumentsProvider extends ChangeNotifier {
     } else {
       result = ScanDocument(
         id: docId,
-        title: ScanDocument.defaultTitleFor(now),
+        title: customTitle.isNotEmpty
+            ? customTitle
+            : ScanDocument.defaultTitleFor(now),
         createdAt: now,
         updatedAt: now,
         pages: persistedPages,

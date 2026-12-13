@@ -136,6 +136,38 @@ class MeScreen extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
+                  'Shutter sound',
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  'Play camera shutter click and haptic when snapping.',
+                  style: textTheme.bodySmall,
+                ),
+                value: settings.shutterSound,
+                onChanged: (v) => unawaited(settings.setShutterSound(v)),
+              ),
+              const Divider(height: AppSpacing.md),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Anti-shake capture',
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  'Wait briefly for phone steadiness before snapping.',
+                  style: textTheme.bodySmall,
+                ),
+                value: settings.antiShake,
+                onChanged: (v) => unawaited(settings.setAntiShake(v)),
+              ),
+              const Divider(height: AppSpacing.md),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
                   'Live auto-detect & capture',
                   style: textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,

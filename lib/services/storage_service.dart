@@ -137,7 +137,11 @@ class StorageService {
     final paths = await _createPagePaths(docId, staged.id);
 
     await File(staged.originalPath).copy(paths.origPath);
-    await File(staged.processedPath).copy(paths.procPath);
+    final resolvedProc = (staged.processedPath.isNotEmpty &&
+            File(staged.processedPath).existsSync())
+        ? staged.processedPath
+        : staged.originalPath;
+    await File(resolvedProc).copy(paths.procPath);
     if (staged.thumbPath.isNotEmpty && File(staged.thumbPath).existsSync()) {
       await File(staged.thumbPath).copy(paths.thumbPath);
     } else {

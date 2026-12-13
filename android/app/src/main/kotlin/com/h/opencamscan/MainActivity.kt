@@ -1,13 +1,23 @@
 package com.h.opencamscan
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.AudioManager
+import android.media.MediaActionSound
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
@@ -18,16 +28,23 @@ import java.io.FileOutputStream
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "com.h.opencamscan/native_import"
+        private const val CAMERA_FX_CHANNEL = "com.h.opencamscan/camera_fx"
     }
 
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var methodChannel: MethodChannel? = null
+    private var cameraFxChannel: MethodChannel? = null
+    private var shutterSound: MediaActionSound? = null
+    private var activeSteadyCancel: (() -> Unit)? = null
     private val pendingSharedFiles = mutableListOf<Map<String, Any>>()
     private var dartReady = false
 
@@ -102,11 +119,201 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        preloadShutterSound()
+        val fxChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CAMERA_FX_CHANNEL)
+        cameraFxChannel = fxChannel
+        fxChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "playShutterSound" -> {
+                    playShutterSoundIfNormal()
+                    result.success(true)
+                }
+
+                "waitUntilSteady" -> {
+                    val maxWaitMs = (call.argument<Number>("maxWaitMs")?.toLong() ?: 700L)
+                        .coerceIn(150L, 1500L)
+                    val minDelayMs = (call.argument<Number>("minDelayMs")?.toLong() ?: 130L)
+                        .coerceIn(0L, maxWaitMs)
+                    val stableWindowMs = (call.argument<Number>("stableWindowMs")?.toLong() ?: 110L)
+                        .coerceIn(40L, maxWaitMs)
+                    val threshold = (call.argument<Number>("threshold")?.toFloat() ?: 0.45f)
+                        .coerceIn(0.1f, 3.0f)
+
+                    waitUntilDeviceSteady(
+                        maxWaitMs = maxWaitMs,
+                        minDelayMs = minDelayMs,
+                        stableWindowMs = stableWindowMs,
+                        threshold = threshold,
+                        result = result
+                    )
+                }
+
+                else -> result.notImplemented()
+            }
+        }
     }
 
     override fun onDestroy() {
+        activeSteadyCancel?.invoke()
+        activeSteadyCancel = null
+        mainHandler.removeCallbacksAndMessages(null)
+        try {
+            shutterSound?.release()
+        } catch (_: Exception) {}
+        shutterSound = null
         executor.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun preloadShutterSound() {
+        if (shutterSound != null) return
+        try {
+            shutterSound = MediaActionSound().apply {
+                load(MediaActionSound.SHUTTER_CLICK)
+            }
+        } catch (_: Exception) {
+            shutterSound = null
+        }
+    }
+
+    private fun playShutterSoundIfNormal() {
+        try {
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val ringer = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+            if (ringer != AudioManager.RINGER_MODE_NORMAL) return
+
+            if (shutterSound == null) {
+                preloadShutterSound()
+            }
+            shutterSound?.play(MediaActionSound.SHUTTER_CLICK)
+        } catch (_: Exception) {}
+    }
+
+    private fun waitUntilDeviceSteady(
+        maxWaitMs: Long,
+        minDelayMs: Long,
+        stableWindowMs: Long,
+        threshold: Float,
+        result: MethodChannel.Result
+    ) {
+        activeSteadyCancel?.invoke()
+        activeSteadyCancel = null
+
+        val sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val linearAccel = sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+        val rawAccel = if (linearAccel == null) {
+            sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        } else {
+            null
+        }
+        val sensor = linearAccel ?: rawAccel
+
+        if (sensorManager == null || sensor == null) {
+            val noSensorDone = AtomicBoolean(false)
+            val fallbackRunnable = Runnable {
+                if (noSensorDone.compareAndSet(false, true)) {
+                    activeSteadyCancel = null
+                    result.success(mapOf("steady" to true, "waitedMs" to minDelayMs))
+                }
+            }
+            activeSteadyCancel = {
+                if (noSensorDone.compareAndSet(false, true)) {
+                    mainHandler.removeCallbacks(fallbackRunnable)
+                    result.success(mapOf("steady" to false, "waitedMs" to 0L))
+                }
+            }
+            mainHandler.postDelayed(fallbackRunnable, minDelayMs)
+            return
+        }
+
+        val startMs = SystemClock.elapsedRealtime()
+        val completed = AtomicBoolean(false)
+        val usingRawAccel = linearAccel == null
+        val effectiveThreshold = if (usingRawAccel) max(threshold, 0.55f) else threshold
+
+        var steadySinceMs = -1L
+        var gravityInitialized = false
+        val gravity = FloatArray(3)
+        var listener: SensorEventListener? = null
+        var timeoutRunnable: Runnable? = null
+
+        fun finish(steady: Boolean) {
+            if (!completed.compareAndSet(false, true)) return
+            activeSteadyCancel = null
+            timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            listener?.let {
+                try {
+                    sensorManager.unregisterListener(it)
+                } catch (_: Exception) {}
+            }
+            val waited = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(0L)
+            result.success(mapOf("steady" to steady, "waitedMs" to waited))
+        }
+
+        val sensorListener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                if (completed.get()) return
+                val now = SystemClock.elapsedRealtime()
+                val elapsed = now - startMs
+
+                val lx: Float
+                val ly: Float
+                val lz: Float
+                if (usingRawAccel) {
+                    val alpha = 0.8f
+                    if (!gravityInitialized) {
+                        gravity[0] = event.values[0]
+                        gravity[1] = event.values[1]
+                        gravity[2] = event.values[2]
+                        gravityInitialized = true
+                        return
+                    }
+                    gravity[0] = alpha * gravity[0] + (1f - alpha) * event.values[0]
+                    gravity[1] = alpha * gravity[1] + (1f - alpha) * event.values[1]
+                    gravity[2] = alpha * gravity[2] + (1f - alpha) * event.values[2]
+                    lx = event.values[0] - gravity[0]
+                    ly = event.values[1] - gravity[1]
+                    lz = event.values[2] - gravity[2]
+                } else {
+                    lx = event.values[0]
+                    ly = event.values[1]
+                    lz = event.values[2]
+                }
+
+                if (elapsed < minDelayMs) return
+
+                val magnitude = sqrt(lx * lx + ly * ly + lz * lz)
+                if (magnitude <= effectiveThreshold) {
+                    if (steadySinceMs < 0L) {
+                        steadySinceMs = now
+                    }
+                    if (now - steadySinceMs >= stableWindowMs) {
+                        finish(steady = true)
+                    }
+                } else {
+                    steadySinceMs = -1L
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+
+        val timeout = Runnable { finish(steady = false) }
+        listener = sensorListener
+        timeoutRunnable = timeout
+        activeSteadyCancel = { finish(steady = false) }
+
+        val registered = sensorManager.registerListener(
+            sensorListener,
+            sensor,
+            SensorManager.SENSOR_DELAY_GAME
+        )
+        if (!registered) {
+            finish(steady = true)
+            return
+        }
+        mainHandler.postDelayed(timeout, maxWaitMs)
     }
 
     private fun handleShareIntent(intent: Intent?) {

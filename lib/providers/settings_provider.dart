@@ -8,12 +8,16 @@ import '../models/pdf_options.dart';
 class SettingsProvider extends ChangeNotifier {
   static const String _themeModeKey = 'settings.theme_mode';
   static const String _autoCaptureKey = 'settings.live_auto_detect';
+  static const String _shutterSoundKey = 'settings.shutter_sound';
+  static const String _antiShakeKey = 'settings.anti_shake';
   static const String _defaultFilterKey = 'settings.default_filter';
   static const String _defaultPdfPageSizeKey = 'settings.pdf_page_size';
   static const String _defaultPdfQualityKey = 'settings.pdf_quality';
 
   ThemeMode _themeMode = ThemeMode.system;
   bool _autoCapture = false;
+  bool _shutterSound = true;
+  bool _antiShake = true;
   FilterType _defaultFilter = FilterType.magicColor;
   PdfPageSize _defaultPdfPageSize = PdfPageSize.a4;
   PdfQuality _defaultPdfQuality = PdfQuality.medium;
@@ -21,6 +25,8 @@ class SettingsProvider extends ChangeNotifier {
 
   ThemeMode get themeMode => _themeMode;
   bool get autoCapture => _autoCapture;
+  bool get shutterSound => _shutterSound;
+  bool get antiShake => _antiShake;
   FilterType get defaultFilter => _defaultFilter;
   PdfPageSize get defaultPdfPageSize => _defaultPdfPageSize;
   PdfQuality get defaultPdfQuality => _defaultPdfQuality;
@@ -33,6 +39,8 @@ class SettingsProvider extends ChangeNotifier {
       _themeMode = ThemeMode.values[modeIdx];
     }
     _autoCapture = prefs.getBool(_autoCaptureKey) ?? false;
+    _shutterSound = prefs.getBool(_shutterSoundKey) ?? true;
+    _antiShake = prefs.getBool(_antiShakeKey) ?? true;
     _defaultFilter = FilterType.fromName(prefs.getString(_defaultFilterKey));
     _defaultPdfPageSize =
         PdfPageSize.fromName(prefs.getString(_defaultPdfPageSizeKey));
@@ -56,6 +64,22 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_autoCaptureKey, enabled);
+  }
+
+  Future<void> setShutterSound(bool enabled) async {
+    if (_shutterSound == enabled) return;
+    _shutterSound = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_shutterSoundKey, enabled);
+  }
+
+  Future<void> setAntiShake(bool enabled) async {
+    if (_antiShake == enabled) return;
+    _antiShake = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_antiShakeKey, enabled);
   }
 
   Future<void> setDefaultFilter(FilterType filter) async {

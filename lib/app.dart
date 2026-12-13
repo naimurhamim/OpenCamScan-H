@@ -12,6 +12,10 @@ import 'screens/splash_screen.dart';
 import 'services/storage_service.dart';
 import 'theme/app_theme.dart';
 
+/// Global route observer so camera resources release cleanly when overlays/editors push on top.
+final RouteObserver<ModalRoute<void>> appRouteObserver =
+    RouteObserver<ModalRoute<void>>();
+
 /// Root OpenCamScan-H application wiring providers, frosted glass themes, and splash gate.
 class OpenCamScanApp extends StatelessWidget {
   const OpenCamScanApp({
@@ -68,6 +72,7 @@ class OpenCamScanApp extends StatelessWidget {
             themeMode: settings.themeMode,
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
+            navigatorObservers: [appRouteObserver],
             home: _EntryGate(skipSplash: skipSplash),
           );
         },

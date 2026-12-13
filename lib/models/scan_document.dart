@@ -28,7 +28,7 @@ class ScanDocument {
   }
 
   static String defaultTitleFor(DateTime timestamp) {
-    return 'Scan ${DateFormat('yyyy-MM-dd HH:mm').format(timestamp)}';
+    return 'OpenCamScan ${DateFormat('MM-dd-yyyy HH.mm').format(timestamp)}';
   }
 
   final String id;
