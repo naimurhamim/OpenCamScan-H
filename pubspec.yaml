@@ -23,6 +23,9 @@ dependencies:
   uuid: ^4.7.0
   intl: ^0.20.3
   permission_handler: ^12.0.1
+  http: ^1.2.2
+  package_info_plus: ^10.2.2
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:

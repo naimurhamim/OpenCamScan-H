@@ -211,6 +211,7 @@ class _FilterScreenState extends State<FilterScreen> {
                               File(_previewPath!),
                               key: ValueKey('$_renderSeq-${_previewPath!}'),
                               fit: BoxFit.contain,
+                              filterQuality: FilterQuality.medium,
                             ),
                           )
                         else

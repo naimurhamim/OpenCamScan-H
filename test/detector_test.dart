@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opencv_dart/opencv_dart.dart' as cv;
@@ -6,6 +7,8 @@ import 'package:opencamscan/models/filter_type.dart';
 import 'package:opencamscan/scanner/detector.dart';
 import 'package:opencamscan/scanner/enhancer.dart';
 import 'package:opencamscan/scanner/geometry.dart';
+import 'package:opencamscan/scanner/opencv_engine.dart';
+import 'package:opencamscan/scanner/quad_tracker.dart';
 import 'package:opencamscan/scanner/warper.dart';
 
 void _drawQuadDocument(
@@ -110,9 +113,215 @@ void main() {
         img.dispose();
       }
     });
+
+    test('detects printed document with text lines and uneven shadow on light textured desk', () {
+      const w = 640;
+      const h = 480;
+      final diag = math.sqrt(w * w + h * h);
+
+      final desk = cv.Mat.create(rows: h, cols: w, r: 162, g: 148, b: 132);
+      final noise = cv.Mat.randn(
+        h,
+        w,
+        cv.MatType.CV_8UC3,
+        mean: cv.Scalar.all(0),
+        std: cv.Scalar.all(6),
+      );
+      final scene = cv.add(desk, noise);
+      const truthPx = Quad(
+        tl: Offset(130, 65),
+        tr: Offset(505, 85),
+        br: Offset(525, 420),
+        bl: Offset(110, 395),
+      );
+      _drawQuadDocument(scene, truthPx, cv.Scalar(240, 240, 238, 255));
+
+      // Draw realistic dark printed text rows strictly inside the page.
+      for (var row = 0; row < 11; row++) {
+        final y = 115 + row * 24;
+        final lineW = row.isOdd ? 290 : 320;
+        final roi = cv.Rect(160, y, lineW, 4);
+        final lineMat = cv.Mat.fromMat(scene, roi: roi);
+        lineMat.setTo(cv.Scalar(38, 38, 42, 255));
+        lineMat.dispose();
+      }
+
+      // Apply diagonal lighting gradient / shadow across the entire scene.
+      final data = scene.data;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final shade = 0.60 + 0.25 * (x / w) + 0.15 * (y / h);
+          final idx = (y * w + x) * 3;
+          data[idx] = (data[idx] * shade).round().clamp(0, 255);
+          data[idx + 1] = (data[idx + 1] * shade).round().clamp(0, 255);
+          data[idx + 2] = (data[idx + 2] * shade).round().clamp(0, 255);
+        }
+      }
+
+      try {
+        final detected = detectQuadInMat(scene);
+        expect(detected, isNotNull);
+        final detPx = detected!.toPixels(w.toDouble(), h.toDouble());
+        final maxErr = detPx.maxCornerDistance(truthPx);
+        expect(maxErr, lessThanOrEqualTo(0.03 * diag));
+      } finally {
+        scene.dispose();
+        noise.dispose();
+        desk.dispose();
+      }
+    });
+
+    test('detects smaller tilted document (~14% area) on bright light-gray desk', () {
+      const w = 640;
+      const h = 480;
+      final diag = math.sqrt(w * w + h * h);
+
+      final img = cv.Mat.create(rows: h, cols: w, r: 202, g: 204, b: 208);
+      const truthPx = Quad(
+        tl: Offset(210, 120),
+        tr: Offset(425, 134),
+        br: Offset(410, 345),
+        bl: Offset(196, 330),
+      );
+      _drawQuadDocument(img, truthPx, cv.Scalar(248, 248, 246, 255));
+
+      try {
+        final detected = detectQuadInMat(img);
+        expect(detected, isNotNull);
+        final detPx = detected!.toPixels(w.toDouble(), h.toDouble());
+        final maxErr = detPx.maxCornerDistance(truthPx);
+        expect(maxErr, lessThanOrEqualTo(0.03 * diag));
+      } finally {
+        img.dispose();
+      }
+    });
+
+    test('detects 5-vertex chamfered corner document via approxPolyN fallback', () {
+      const w = 640;
+      const h = 480;
+      final diag = math.sqrt(w * w + h * h);
+
+      final img = cv.Mat.create(rows: h, cols: w, r: 44, g: 48, b: 56);
+      const expectedTruth = Quad(
+        tl: Offset(140, 70),
+        tr: Offset(502, 80),
+        br: Offset(510, 410),
+        bl: Offset(130, 400),
+      );
+      final pts = cv.VecVecPoint.fromList([
+        [
+          cv.Point(140, 70),
+          cv.Point(456, 78),
+          cv.Point(503, 122),
+          cv.Point(510, 410),
+          cv.Point(130, 400),
+        ],
+      ]);
+      cv.fillPoly(img, pts, cv.Scalar(242, 244, 246, 255));
+      pts.dispose();
+
+      try {
+        final detected = detectQuadInMat(img);
+        expect(detected, isNotNull);
+        final detPx = detected!.toPixels(w.toDouble(), h.toDouble());
+        final maxErr = detPx.maxCornerDistance(expectedTruth);
+        expect(maxErr, lessThanOrEqualTo(0.04 * diag));
+      } finally {
+        img.dispose();
+      }
+    });
+
+    test('returns null on blank lightly noisy scene with no document', () {
+      const w = 640;
+      const h = 480;
+      final base = cv.Mat.create(rows: h, cols: w, r: 185, g: 188, b: 192);
+      final noise = cv.Mat.randn(
+        h,
+        w,
+        cv.MatType.CV_8UC3,
+        mean: cv.Scalar.all(0),
+        std: cv.Scalar.all(4),
+      );
+      final blank = cv.add(base, noise);
+
+      try {
+        expect(detectQuadInMat(blank), isNull);
+      } finally {
+        blank.dispose();
+        noise.dispose();
+        base.dispose();
+      }
+    });
+
+    test('OpenCvDartEngine.detectGray locates quad from subsampled strided Y plane', () async {
+      const w = 1280;
+      const h = 960;
+      const stride = 1344;
+      final truthNorm = const Quad(
+        tl: Offset(0.20, 0.14),
+        tr: Offset(0.80, 0.18),
+        br: Offset(0.84, 0.86),
+        bl: Offset(0.16, 0.82),
+      );
+      final truthPx = truthNorm.toPixels(w.toDouble(), h.toDouble());
+
+      final mat = cv.Mat.zeros(h, w, cv.MatType.CV_8UC1);
+      mat.setTo(cv.Scalar.all(42));
+      _drawQuadDocument(mat, truthPx, cv.Scalar.all(240));
+
+      final strided = Uint8List(stride * h);
+      final raw = mat.data;
+      for (var y = 0; y < h; y++) {
+        strided.setRange(y * stride, y * stride + w, raw, y * w);
+      }
+      mat.dispose();
+
+      final engine = OpenCvDartEngine();
+      try {
+        final sub = extractSubsampledYPlane(strided, w, h, stride, maxLongSide: 512);
+        final detected = await engine.detectGray(sub.bytes, sub.width, sub.height);
+        expect(detected, isNotNull);
+        expect(
+          detected!.maxCornerDistance(truthNorm),
+          lessThanOrEqualTo(0.03 * math.sqrt(2.0)),
+        );
+      } finally {
+        await engine.dispose();
+      }
+    });
   });
 
   group('warpDocument and enhanceDocument', () {
+    test('preserves crisp strokes on high-resolution 2400x3200 page filters', () {
+      const w = 2400;
+      const h = 3200;
+      final page = cv.Mat.create(rows: h, cols: w, r: 232, g: 234, b: 236);
+      final textRoi = cv.Rect(300, 600, 1400, 12);
+      final bar = cv.Mat.fromMat(page, roi: textRoi);
+      bar.setTo(cv.Scalar(28, 28, 32, 255));
+      bar.dispose();
+
+      try {
+        for (final filter in const [
+          FilterType.magicColor,
+          FilterType.bw,
+          FilterType.grayscale,
+        ]) {
+          final out = enhanceDocument(page, filter: filter);
+          expect(out.isEmpty, isFalse);
+          expect(out.cols, w);
+          expect(out.rows, h);
+          // Verify both dark ink and bright paper survive enhancement crisply.
+          final inkPixel = out.atPixel(606, 800).first;
+          final paperPixel = out.atPixel(200, 200).first;
+          expect(inkPixel, lessThan(90));
+          expect(paperPixel, greaterThan(200));
+          out.dispose();
+        }
+      } finally {
+        page.dispose();
+      }
+    });
     test('warps tilted checkerboard quad with expected aspect ratio', () {
       const srcW = 400;
       const srcH = 560;

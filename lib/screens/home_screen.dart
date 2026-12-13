@@ -6,8 +6,10 @@ import 'package:provider/provider.dart';
 
 import '../models/scan_document.dart';
 import '../providers/documents_provider.dart';
+import '../providers/update_provider.dart';
 import '../services/camscanner_import_service.dart';
 import '../services/scan_flow.dart';
+import '../services/update_service.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/doc_card.dart';
 import '../widgets/export_sheet.dart';
@@ -229,6 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final colors = context.appColors;
     final textTheme = Theme.of(context).textTheme;
     final provider = context.watch<DocumentsProvider>();
+    final updateProvider = context.watch<UpdateProvider>();
     final docs = _filteredDocs(provider.documents);
 
     return Scaffold(
@@ -242,6 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _TopUpdateBanner(updateProvider: updateProvider),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.lg,
@@ -265,21 +269,39 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               Text(
-                                '100% Offline • Open Source',
+                                '100% Offline Scanning • Open Source',
                                 style: textTheme.labelSmall,
                               ),
                             ],
                           ),
                         ),
-                        GlassCircleButton(
-                          icon: Icons.tune_rounded,
-                          tooltip: 'Settings',
-                          onTap: widget.onOpenSettings ??
-                              () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => const SettingsScreen(),
-                                    ),
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            GlassCircleButton(
+                              icon: Icons.tune_rounded,
+                              tooltip: 'Settings',
+                              onTap: widget.onOpenSettings ??
+                                  () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => const SettingsScreen(),
+                                        ),
+                                      ),
+                            ),
+                            if (updateProvider.hasUpdate)
+                              Positioned(
+                                top: 2,
+                                right: 2,
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: colors.primary,
                                   ),
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -540,4 +562,113 @@ class _GeometricDecorPainter extends CustomPainter {
       oldDelegate.primary != primary ||
       oldDelegate.coral != coral ||
       oldDelegate.sunny != sunny;
+}
+
+class _TopUpdateBanner extends StatelessWidget {
+  const _TopUpdateBanner({required this.updateProvider});
+
+  final UpdateProvider updateProvider;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = updateProvider.availableUpdate;
+    final show = updateProvider.showTopBanner && info != null;
+    final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: !show
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xs,
+                AppSpacing.lg,
+                0,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: GlassContainer(
+                    borderRadius: AppRadius.pill,
+                    blur: 10,
+                    elevated: true,
+                    borderColor: colors.primary.withValues(alpha: 0.7),
+                    onTap: () => unawaited(
+                      UpdateService.showUpdateAvailableDialog(context, info),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.system_update_rounded,
+                          size: 18,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: Text(
+                            'Update v${info.latestVersion} available',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelMedium?.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        GestureDetector(
+                          onTap: () => unawaited(
+                            UpdateService.showUpdateAvailableDialog(
+                              context,
+                              info,
+                            ),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                            ),
+                            child: Text(
+                              'View',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: colors.onPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        InkWell(
+                          onTap: updateProvider.dismissTopBanner,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
 }

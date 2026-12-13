@@ -266,13 +266,13 @@ Quad sortCorners(List<Offset> points) {
 }
 
 /// Scores a candidate quad within a [w] x [h] frame.
-/// Returns a negative value when rejected (non-convex, < 15% area, or acute/obtuse outside 45°–135°).
+/// Returns a negative value when rejected (non-convex, < 9% area, or acute/obtuse outside 45°–135°).
 double scoreQuad(Quad quad, double w, double h) {
   if (w <= 0 || h <= 0 || !quad.isConvex) return -1.0;
 
   final frameArea = w * h;
   final areaRatio = (quad.area / frameArea).clamp(0.0, 1.0);
-  if (areaRatio < 0.15) return -1.0;
+  if (areaRatio < 0.09) return -1.0;
 
   final angles = quad.interiorAngles;
   var sumDeviation = 0.0;

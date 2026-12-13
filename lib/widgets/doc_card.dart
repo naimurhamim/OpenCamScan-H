@@ -47,6 +47,7 @@ class DocCard extends StatelessWidget {
                     Image.file(
                       File(cover),
                       fit: BoxFit.cover,
+                      filterQuality: FilterQuality.medium,
                     )
                   else
                     DecoratedBox(

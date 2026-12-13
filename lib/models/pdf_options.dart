@@ -17,9 +17,9 @@ enum PdfPageSize {
 
 /// PDF JPEG re-compression preset balancing file size and clarity.
 enum PdfQuality {
-  small('Small', 1600, 60),
-  medium('Medium', 2400, 80),
-  best('Best', 0, 92);
+  small('Small', 1600, 68),
+  medium('Medium', 2400, 85),
+  best('Best', 0, 95);
 
   const PdfQuality(this.label, this.maxSide, this.jpegQuality);
 

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +33,10 @@ class CameraScreen extends StatefulWidget {
 
 class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver {
   CameraController? _controller;
-  final QuadTracker _tracker = QuadTracker();
+  final QuadTracker _tracker = QuadTracker(
+    stableFraction: 0.022,
+    stableRequiredFrames: 7,
+  );
   final ImagePicker _picker = ImagePicker();
 
   bool _initializing = true;
@@ -44,6 +46,8 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   bool _workerBusy = false;
   DateTime _lastDetectAt = DateTime.fromMillisecondsSinceEpoch(0);
   FlashMode _flashMode = FlashMode.off;
+  Offset? _focusRingPos;
+  Timer? _focusRingTimer;
 
   @override
   void initState() {
@@ -54,6 +58,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _focusRingTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_disposeController());
     super.dispose();
@@ -119,14 +124,44 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         orElse: () => cameras.first,
       );
 
-      final controller = CameraController(
-        back,
-        ResolutionPreset.high,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.yuv420,
-      );
-      await controller.initialize();
+      CameraController? controller;
+      Object? lastError;
+      for (final preset in const [
+        ResolutionPreset.max,
+        ResolutionPreset.ultraHigh,
+        ResolutionPreset.veryHigh,
+      ]) {
+        final attempt = CameraController(
+          back,
+          preset,
+          enableAudio: false,
+          imageFormatGroup: ImageFormatGroup.yuv420,
+        );
+        try {
+          await attempt.initialize();
+          controller = attempt;
+          break;
+        } catch (e) {
+          lastError = e;
+          await attempt.dispose();
+        }
+      }
+      if (controller == null) {
+        throw lastError ?? StateError('Camera initialization failed');
+      }
+
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+
       await controller.setFlashMode(_flashMode);
+      try {
+        await controller.setFocusMode(FocusMode.auto);
+      } catch (_) {}
+      try {
+        await controller.setExposureMode(ExposureMode.auto);
+      } catch (_) {}
 
       if (!mounted) {
         await controller.dispose();
@@ -155,26 +190,29 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     if (image.planes.isEmpty) return;
 
     final now = DateTime.now();
-    if (now.difference(_lastDetectAt).inMilliseconds < 80) return;
+    if (now.difference(_lastDetectAt).inMilliseconds < 100) return;
 
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
 
-    _workerBusy = true;
-    _lastDetectAt = now;
-
     final yPlane = image.planes[0];
-    final gray = extractCompactYPlane(
+    final sub = extractSubsampledYPlane(
       yPlane.bytes,
       image.width,
       image.height,
       yPlane.bytesPerRow,
+      maxLongSide: 512,
     );
+    if (sub.bytes.isEmpty || sub.width < 16 || sub.height < 16) return;
+
+    _workerBusy = true;
+    _lastDetectAt = now;
+
     final sensorOrientation = controller.description.sensorOrientation;
     final engine = context.read<ScannerEngine>();
 
     unawaited(
-      engine.detectGray(gray, image.width, image.height).then((sensorQuad) {
+      engine.detectGray(sub.bytes, sub.width, sub.height).then((sensorQuad) {
         if (!mounted) return;
         final portraitQuad = sensorQuad == null
             ? null
@@ -190,10 +228,49 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
           _tracker.markAutoCaptured(checkNow);
           unawaited(_capturePhoto());
         }
-      }).catchError((_) {}).whenComplete(() {
+      }).catchError((Object e) {
+        debugPrint('Live quad detection error: $e');
+      }).whenComplete(() {
         _workerBusy = false;
       }),
     );
+  }
+
+  Future<void> _handleTapToFocus(
+    TapUpDetails details,
+    Size stageSize,
+    Size portraitSize,
+  ) async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized || _capturing) {
+      return;
+    }
+
+    final fitted = applyBoxFit(BoxFit.cover, portraitSize, stageSize);
+    final dest = fitted.destination;
+    if (dest.width <= 0 || dest.height <= 0) return;
+
+    final left = (stageSize.width - dest.width) * 0.5;
+    final top = (stageSize.height - dest.height) * 0.5;
+    final local = details.localPosition;
+    final focusPoint = Offset(
+      ((local.dx - left) / dest.width).clamp(0.0, 1.0).toDouble(),
+      ((local.dy - top) / dest.height).clamp(0.0, 1.0).toDouble(),
+    );
+
+    _focusRingTimer?.cancel();
+    setState(() => _focusRingPos = local);
+    _focusRingTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _focusRingPos = null);
+    });
+
+    try {
+      await controller.setFocusMode(FocusMode.auto);
+      await controller.setFocusPoint(focusPoint);
+    } catch (_) {}
+    try {
+      await controller.setExposurePoint(focusPoint);
+    } catch (_) {}
   }
 
   Future<void> _cycleFlash() async {
@@ -280,14 +357,8 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     Quad? fileQuad;
     try {
       fileQuad = await engine.detectImageFile(filePath);
-    } catch (_) {}
-
-    if (liveQuad != null && fileQuad != null) {
-      final diag = math.sqrt(2.0);
-      if (fileQuad.maxCornerDistance(liveQuad) <= 0.05 * diag) {
-        return fileQuad;
-      }
-      return liveQuad;
+    } catch (e) {
+      debugPrint('Capture quad refinement error: $e');
     }
     return fileQuad ?? liveQuad ?? Quad.fullInset(0.05);
   }
@@ -395,24 +466,60 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     final controller = _controller!;
     final portraitSize = _portraitPreviewSize(controller);
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        FittedBox(
-          fit: BoxFit.cover,
-          clipBehavior: Clip.hardEdge,
-          child: SizedBox(
-            width: portraitSize.width,
-            height: portraitSize.height,
-            child: CameraPreview(controller),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stageSize = constraints.biggest;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) => unawaited(
+            _handleTapToFocus(details, stageSize, portraitSize),
           ),
-        ),
-        QuadOverlay(
-          quad: _tracker.current,
-          previewPortraitSize: portraitSize,
-          stabilityProgress: _tracker.stabilityProgress,
-        ),
-      ],
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: portraitSize.width,
+                  height: portraitSize.height,
+                  child: CameraPreview(controller),
+                ),
+              ),
+              QuadOverlay(
+                quad: _tracker.current,
+                previewPortraitSize: portraitSize,
+                stabilityProgress: _tracker.stabilityProgress,
+              ),
+              if (_focusRingPos != null)
+                Positioned(
+                  left: _focusRingPos!.dx - 28,
+                  top: _focusRingPos!.dy - 28,
+                  child: IgnorePointer(
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(_focusRingPos),
+                      tween: Tween(begin: 1.25, end: 1.0),
+                      duration: const Duration(milliseconds: 220),
+                      builder: (context, scale, child) => Transform.scale(
+                        scale: scale,
+                        child: child,
+                      ),
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.sunny, width: 2.0),
+                          color: colors.sunny.withValues(alpha: 0.12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 

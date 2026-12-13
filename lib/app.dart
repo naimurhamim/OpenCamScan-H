@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'providers/documents_provider.dart';
 import 'providers/scan_session_provider.dart';
 import 'providers/settings_provider.dart';
+import 'providers/update_provider.dart';
 import 'scanner/opencv_engine.dart';
 import 'scanner/scanner_engine.dart';
 import 'screens/home_screen.dart';
@@ -18,11 +19,15 @@ class OpenCamScanApp extends StatelessWidget {
     this.skipSplash = false,
     this.scannerEngine,
     this.storageService,
+    this.updateProvider,
+    this.autoCheckUpdates = true,
   });
 
   final bool skipSplash;
   final ScannerEngine? scannerEngine;
   final StorageService? storageService;
+  final UpdateProvider? updateProvider;
+  final bool autoCheckUpdates;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +53,12 @@ class OpenCamScanApp extends StatelessWidget {
         ChangeNotifierProvider<ScanSessionProvider>(
           create: (_) => ScanSessionProvider(),
         ),
+        if (updateProvider != null)
+          ChangeNotifierProvider<UpdateProvider>.value(value: updateProvider!)
+        else
+          ChangeNotifierProvider<UpdateProvider>(
+            create: (_) => UpdateProvider(autoCheckOnStart: autoCheckUpdates),
+          ),
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {

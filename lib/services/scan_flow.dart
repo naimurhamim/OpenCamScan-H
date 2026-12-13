@@ -118,7 +118,7 @@ abstract final class ScanFlow {
     final tmpDir = await getTemporaryDirectory();
     final thumbPath =
         '${tmpDir.path}${Platform.pathSeparator}thumb_$pageId.jpg';
-    await engine.thumbnail(result.processedTempPath, thumbPath, 360);
+    await engine.thumbnail(result.processedTempPath, thumbPath, 720);
 
     session.addPage(
       StagedScanPage(

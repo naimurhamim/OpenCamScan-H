@@ -146,3 +146,44 @@ Uint8List extractCompactYPlane(
   }
   return out;
 }
+
+/// Extracts a subsampled grayscale Y plane whose longest side is at most [maxLongSide]
+/// to avoid transferring multi-megapixel preview frames across the worker isolate.
+({Uint8List bytes, int width, int height}) extractSubsampledYPlane(
+  Uint8List planeBytes,
+  int width,
+  int height,
+  int bytesPerRow, {
+  int maxLongSide = 512,
+}) {
+  if (width <= 0 || height <= 0) {
+    return (bytes: Uint8List(0), width: 0, height: 0);
+  }
+  final longSide = math.max(width, height);
+  final step = maxLongSide > 0 && longSide > maxLongSide
+      ? math.max(1, longSide ~/ maxLongSide)
+      : 1;
+  if (step == 1) {
+    return (
+      bytes: extractCompactYPlane(planeBytes, width, height, bytesPerRow),
+      width: width,
+      height: height,
+    );
+  }
+
+  final outW = (width + step - 1) ~/ step;
+  final outH = (height + step - 1) ~/ step;
+  final out = Uint8List(outW * outH);
+  var dstIdx = 0;
+
+  for (var row = 0; row < height; row += step) {
+    final rowOffset = row * bytesPerRow;
+    if (rowOffset >= planeBytes.length) break;
+    final rowEnd = math.min(planeBytes.length, rowOffset + width);
+    for (var col = 0; col < width; col += step) {
+      final srcIdx = rowOffset + col;
+      out[dstIdx++] = srcIdx < rowEnd ? planeBytes[srcIdx] : 0;
+    }
+  }
+  return (bytes: out, width: outW, height: outH);
+}

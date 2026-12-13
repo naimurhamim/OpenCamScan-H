@@ -12,11 +12,21 @@ cv.Mat warpDocument(cv.Mat src, Quad normalizedQuad) {
 
   final widthTop = (px.tr - px.tl).distance;
   final widthBottom = (px.br - px.bl).distance;
-  final outW = math.max(widthTop, widthBottom).round().clamp(1, 10000);
+  var outW = math.max(widthTop, widthBottom).round().clamp(1, 10000);
 
   final heightLeft = (px.bl - px.tl).distance;
   final heightRight = (px.br - px.tr).distance;
-  final outH = math.max(heightLeft, heightRight).round().clamp(1, 10000);
+  var outH = math.max(heightLeft, heightRight).round().clamp(1, 10000);
+
+  // Preserve full sharpness up to 3200px (>300 DPI for A4) while preventing
+  // excessive memory use on 48MP/50MP sensors.
+  const maxOutputSide = 3200;
+  final longSide = math.max(outW, outH);
+  if (longSide > maxOutputSide) {
+    final scale = maxOutputSide / longSide;
+    outW = math.max(1, (outW * scale).round());
+    outH = math.max(1, (outH * scale).round());
+  }
 
   final srcPts = cv.VecPoint2f.fromList([
     cv.Point2f(px.tl.dx, px.tl.dy),

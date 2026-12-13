@@ -207,7 +207,7 @@ Object? _handleOp(String op, Map<String, Object?> args) {
           contrast: contrast,
           rotation: rotation,
         );
-        encParams = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, 92]);
+        encParams = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, 95]);
         final (ok, encoded) = cv.imencode('.jpg', enhanced, params: encParams);
         if (!ok) {
           throw StateError('Failed to JPEG-encode processed image');
@@ -245,7 +245,7 @@ Object? _handleOp(String op, Map<String, Object?> args) {
         } else {
           resized = src.clone();
         }
-        encParams = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, 82]);
+        encParams = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, 88]);
         final (ok, encoded) = cv.imencode('.jpg', resized, params: encParams);
         if (!ok) {
           throw StateError('Failed to JPEG-encode thumbnail');

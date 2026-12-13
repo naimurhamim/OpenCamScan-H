@@ -106,7 +106,7 @@ class StorageService {
     if (staged.thumbPath.isNotEmpty && File(staged.thumbPath).existsSync()) {
       await File(staged.thumbPath).copy(paths.thumbPath);
     } else {
-      await engine.thumbnail(paths.procPath, paths.thumbPath, 360);
+      await engine.thumbnail(paths.procPath, paths.thumbPath, 720);
     }
 
     await evictImagePaths([paths.origPath, paths.procPath, paths.thumbPath]);
@@ -135,7 +135,7 @@ class StorageService {
 
     await File(sourceImagePath).copy(paths.origPath);
     await File(sourceImagePath).copy(paths.procPath);
-    await engine.thumbnail(paths.procPath, paths.thumbPath, 360);
+    await engine.thumbnail(paths.procPath, paths.thumbPath, 720);
 
     await evictImagePaths([paths.origPath, paths.procPath, paths.thumbPath]);
 
@@ -153,7 +153,7 @@ class StorageService {
     ScanPage page,
     ScannerEngine engine,
   ) async {
-    await engine.thumbnail(page.processedPath, page.thumbPath, 360);
+    await engine.thumbnail(page.processedPath, page.thumbPath, 720);
     await evictImagePaths([page.processedPath, page.thumbPath]);
   }
 

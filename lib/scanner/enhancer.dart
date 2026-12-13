@@ -48,61 +48,84 @@ cv.Mat enhanceDocument(
   }
 }
 
-cv.Mat _removeShadowSingleChannel(cv.Mat ch, cv.Mat dilateKernel) {
-  cv.Mat? half;
+cv.Mat _removeShadowSingleChannel(cv.Mat ch) {
+  final minSide = math.min(ch.cols, ch.rows);
+  final longSide = math.max(ch.cols, ch.rows);
+
+  cv.Mat? scaled;
+  cv.Mat? kernel;
   cv.Mat? dilated;
   cv.Mat? med;
   cv.Mat? bg;
+
   try {
-    if (ch.cols >= 8 && ch.rows >= 8) {
-      half = cv.resize(
-        ch,
-        (math.max(4, ch.cols ~/ 2), math.max(4, ch.rows ~/ 2)),
-        interpolation: cv.INTER_AREA,
-      );
-      dilated = cv.dilate(half, dilateKernel);
-      med = cv.medianBlur(dilated, 21);
-      bg = cv.resize(med, (ch.cols, ch.rows), interpolation: cv.INTER_LINEAR);
+    final cv.Mat work;
+    if (longSide > 400 && minSide >= 8) {
+      final s = 400.0 / longSide;
+      final sw = math.max(4, (ch.cols * s).round());
+      final sh = math.max(4, (ch.rows * s).round());
+      scaled = cv.resize(ch, (sw, sh), interpolation: cv.INTER_AREA);
+      work = scaled;
     } else {
-      dilated = cv.dilate(ch, dilateKernel);
-      bg = cv.medianBlur(dilated, 5);
+      work = ch;
     }
-    return cv.divide(ch, bg, scale: 255.0);
+
+    final workMin = math.min(work.cols, work.rows);
+    final isSmall = workMin < 48;
+    final dilateSize = isSmall ? 5 : 11;
+    final medSize = isSmall ? 5 : 21;
+
+    kernel = cv.getStructuringElement(cv.MORPH_RECT, (dilateSize, dilateSize));
+    dilated = cv.dilate(work, kernel);
+    med = cv.medianBlur(dilated, medSize);
+
+    if (work.cols != ch.cols || work.rows != ch.rows) {
+      bg = cv.resize(med, (ch.cols, ch.rows), interpolation: cv.INTER_LINEAR);
+      return cv.divide(ch, bg, scale: 255.0);
+    }
+    return cv.divide(ch, med, scale: 255.0);
   } finally {
     bg?.dispose();
     med?.dispose();
     dilated?.dispose();
-    half?.dispose();
+    kernel?.dispose();
+    scaled?.dispose();
+  }
+}
+
+cv.Mat _applyUnsharpMask(cv.Mat src, double sigma, double amount) {
+  cv.Mat? blur;
+  try {
+    blur = cv.gaussianBlur(src, (0, 0), sigma);
+    return cv.addWeighted(src, 1.0 + amount, blur, -amount, 0.0);
+  } finally {
+    blur?.dispose();
   }
 }
 
 cv.Mat _magicColor(cv.Mat src) {
-  cv.Mat? kernel;
   cv.VecMat? channels;
   final cleaned = <cv.Mat>[];
   cv.VecMat? cleanedVec;
   cv.Mat? merged;
   cv.Mat? stretched;
-  cv.Mat? blur;
 
   try {
-    kernel = cv.getStructuringElement(cv.MORPH_RECT, (15, 15));
     if (src.channels == 1) {
-      merged = _removeShadowSingleChannel(src, kernel);
+      merged = _removeShadowSingleChannel(src);
     } else {
       channels = cv.split(src);
       for (var i = 0; i < channels.length; i++) {
-        cleaned.add(_removeShadowSingleChannel(channels[i], kernel));
+        cleaned.add(_removeShadowSingleChannel(channels[i]));
       }
       cleanedVec = cv.VecMat.fromList(cleaned);
       merged = cv.merge(cleanedVec);
     }
 
-    stretched = cv.convertScaleAbs(merged, alpha: 1.15, beta: -15.0);
-    blur = cv.gaussianBlur(stretched, (0, 0), 3.0);
-    return cv.addWeighted(stretched, 1.5, blur, -0.5, 0.0);
+    stretched = cv.convertScaleAbs(merged, alpha: 1.22, beta: -26.0);
+    final sigma = math.max(src.cols, src.rows) >= 2000 ? 1.4 : 1.1;
+    return _applyUnsharpMask(stretched, sigma, 0.65);
   } finally {
-    blur?.dispose();
     stretched?.dispose();
     merged?.dispose();
     cleanedVec?.dispose();
@@ -115,49 +138,60 @@ cv.Mat _magicColor(cv.Mat src) {
       }
       channels.dispose();
     }
-    kernel?.dispose();
   }
 }
 
 cv.Mat _grayscaleClahe(cv.Mat src) {
   cv.Mat? gray;
+  cv.Mat? clean;
   cv.CLAHE? clahe;
+  cv.Mat? eq;
   try {
     gray = src.channels == 1
         ? src.clone()
         : cv.cvtColor(src, cv.COLOR_BGR2GRAY);
+    clean = _removeShadowSingleChannel(gray);
     clahe = cv.createCLAHE(clipLimit: 2.0, tileGridSize: (8, 8));
-    return clahe.apply(gray);
+    eq = clahe.apply(clean);
+    return _applyUnsharpMask(eq, 1.2, 0.4);
   } finally {
+    eq?.dispose();
     clahe?.dispose();
+    clean?.dispose();
     gray?.dispose();
   }
 }
 
 cv.Mat _blackAndWhite(cv.Mat src) {
   cv.Mat? gray;
-  cv.Mat? kernel;
   cv.Mat? clean;
-  cv.Mat? thresh;
+  cv.Mat? preDenoised;
   try {
     gray = src.channels == 1
         ? src.clone()
         : cv.cvtColor(src, cv.COLOR_BGR2GRAY);
-    kernel = cv.getStructuringElement(cv.MORPH_RECT, (15, 15));
-    clean = _removeShadowSingleChannel(gray, kernel);
-    thresh = cv.adaptiveThreshold(
-      clean,
+    clean = _removeShadowSingleChannel(gray);
+    final minSide = math.min(src.cols, src.rows);
+    final cv.Mat prepared;
+    if (minSide >= 1200) {
+      preDenoised = cv.gaussianBlur(clean, (3, 3), 0);
+      prepared = preDenoised;
+    } else {
+      prepared = clean;
+    }
+
+    final blockSize = ((minSide / 35.0).round() | 1).clamp(21, 71);
+    return cv.adaptiveThreshold(
+      prepared,
       255.0,
       cv.ADAPTIVE_THRESH_GAUSSIAN_C,
       cv.THRESH_BINARY,
-      31,
-      15.0,
+      blockSize,
+      14.0,
     );
-    return cv.medianBlur(thresh, 3);
   } finally {
-    thresh?.dispose();
+    preDenoised?.dispose();
     clean?.dispose();
-    kernel?.dispose();
     gray?.dispose();
   }
 }

@@ -109,7 +109,7 @@ void main() {
   });
 
   group('scoreQuad', () {
-    test('rejects non-convex, tiny (<15%), and skewed (<45 deg) quads', () {
+    test('rejects non-convex, tiny (<9%), and skewed (<45 deg) quads', () {
       const concave = Quad(
         tl: Offset(100, 100),
         tr: Offset(700, 100),
@@ -247,6 +247,39 @@ void main() {
         4, 5, 6, 88, 88,
       ]);
       expect(extractCompactYPlane(strided, 3, 2, 5), [1, 2, 3, 4, 5, 6]);
+    });
+
+    test('subsamples strided multi-megapixel Y plane cleanly to <= 512px', () {
+      const w = 1280;
+      const h = 960;
+      const stride = 1344;
+      final buf = Uint8List(stride * h);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          buf[y * stride + x] = (x + y) & 0xFF;
+        }
+      }
+
+      final sub = extractSubsampledYPlane(buf, w, h, stride, maxLongSide: 512);
+      expect(sub.width, 640);
+      expect(sub.height, 480);
+      expect(sub.bytes.length, 640 * 480);
+      // step = 1280 ~/ 512 = 2 -> (0,0) = 0, (1,0) maps to col 2 = 2
+      expect(sub.bytes[0], 0);
+      expect(sub.bytes[1], 2);
+      expect(sub.bytes[sub.width], 2);
+
+      // Small input keeps exact dimensions without downsampling.
+      final small = extractSubsampledYPlane(
+        Uint8List.fromList([10, 20, 99, 30, 40, 88]),
+        2,
+        2,
+        3,
+        maxLongSide: 512,
+      );
+      expect(small.width, 2);
+      expect(small.height, 2);
+      expect(small.bytes, [10, 20, 30, 40]);
     });
   });
 }

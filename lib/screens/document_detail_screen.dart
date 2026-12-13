@@ -154,6 +154,7 @@ class DocumentDetailScreen extends StatelessWidget {
               child: Image.file(
                 File(page.processedPath),
                 fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
               ),
             ),
           ),
@@ -397,6 +398,7 @@ class _PageTile extends StatelessWidget {
                       width: 68,
                       height: 92,
                       fit: BoxFit.cover,
+                      filterQuality: FilterQuality.medium,
                     )
                   : Container(
                       width: 68,

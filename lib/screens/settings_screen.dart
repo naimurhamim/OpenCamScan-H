@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../models/filter_type.dart';
 import '../models/pdf_options.dart';
 import '../providers/settings_provider.dart';
+import '../providers/update_provider.dart';
+import '../services/update_service.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/import_options_sheet.dart';
@@ -19,6 +21,7 @@ class SettingsScreen extends StatelessWidget {
     final colors = context.appColors;
     final textTheme = Theme.of(context).textTheme;
     final settings = context.watch<SettingsProvider>();
+    final updateProvider = context.watch<UpdateProvider>();
 
     return Scaffold(
       body: GlassBackdrop(
@@ -246,7 +249,7 @@ class SettingsScreen extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    'Version 1.0.0 • MIT License',
+                                    'Version ${updateProvider.currentVersion} • MIT License',
                                     style: textTheme.labelSmall,
                                   ),
                                 ],
@@ -256,10 +259,71 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Text(
-                          '100% offline document scanner with zero internet permission, ads, or trackers. Powered by OpenCV (Apache-2.0) and Manrope (OFL 1.1).',
+                          '100% offline scanning and storage with zero ads or trackers. Internet is used only to check GitHub Releases for app updates. Powered by OpenCV (Apache-2.0) and Manrope (OFL 1.1).',
                           style: textTheme.bodySmall,
                         ),
                         const SizedBox(height: AppSpacing.md),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            Icons.system_update_rounded,
+                            color: colors.primary,
+                          ),
+                          title: const Text('Check for Updates'),
+                          subtitle: Text(
+                            updateProvider.hasUpdate
+                                ? 'New version v${updateProvider.availableUpdate!.latestVersion} available'
+                                : 'Check latest release on GitHub',
+                            style: textTheme.bodySmall,
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (updateProvider.hasUpdate)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  margin: const EdgeInsets.only(right: 6),
+                                  decoration: BoxDecoration(
+                                    color: colors.primarySoft,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'New',
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              const Icon(Icons.chevron_right_rounded),
+                            ],
+                          ),
+                          onTap: () {
+                            final available = updateProvider.availableUpdate;
+                            if (available != null) {
+                              unawaited(
+                                UpdateService.showUpdateAvailableDialog(
+                                  context,
+                                  available,
+                                ),
+                              );
+                              return;
+                            }
+                            unawaited(
+                              UpdateService.checkForUpdate(
+                                context,
+                                onUpdateFound: updateProvider.recordFoundUpdate,
+                                onUpToDate: updateProvider.markUpToDate,
+                              ),
+                            );
+                          },
+                        ),
+                        const Divider(height: 1),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(
@@ -271,7 +335,7 @@ class SettingsScreen extends StatelessWidget {
                           onTap: () => showLicensePage(
                             context: context,
                             applicationName: 'OpenCamScan-H',
-                            applicationVersion: '1.0.0',
+                            applicationVersion: updateProvider.currentVersion,
                             applicationIcon: const Padding(
                               padding: EdgeInsets.only(bottom: AppSpacing.sm),
                               child: AppLogoMark(size: 56),
