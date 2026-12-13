@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="assets/images/app_logo.png" alt="OpenCamScan-H Logo" width="110" />
+  <img src="docs/assets/social-preview.png" alt="OpenCamScan-H — Free Offline CamScanner Alternative" width="100%" />
 
-  <h1>OpenCamScan-H</h1>
+  <br /><br />
 
   <p>
     <strong>A free, open-source, lightweight, offline CamScanner alternative for Android — no ads, no watermarks, no forced sign-ups.</strong>
@@ -53,8 +53,8 @@
 ## Preview
 
 <div align="center">
-  <img src="docs/assets/opencamscan-demo.gif" alt="OpenCamScan-H animated app walkthrough" width="860" />
-  <p><sub>Quick walkthrough of Home, Files &amp; Folders, Offline Toolkit, and Capture Preferences — completely offline with zero ads.</sub></p>
+  <img src="docs/assets/opencamscan-demo.gif" alt="OpenCamScan-H animated app walkthrough" width="800" height="462" />
+  <p><sub>Quick walkthrough of Home, Files &amp; Folders, Offline Toolkit, and Capture Preferences — completely offline with zero ads. (<a href="docs/assets/opencamscan-demo.gif">Open full-size GIF</a>)</sub></p>
 </div>
 
 ---
