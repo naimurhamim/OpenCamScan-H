@@ -9,6 +9,7 @@ import '../models/scan_page.dart';
 import '../providers/documents_provider.dart';
 import '../services/scan_flow.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/export_sheet.dart';
 import '../widgets/glass_surface.dart';
 import 'crop_screen.dart';
 import 'filter_screen.dart';
@@ -243,9 +244,9 @@ class DocumentDetailScreen extends StatelessWidget {
                       onTap: doc.pages.isEmpty
                           ? () {}
                           : () {
-                              if (onExportRequested != null) {
-                                unawaited(onExportRequested!(context, doc));
-                              }
+                              final handler =
+                                  onExportRequested ?? showExportSheet;
+                              unawaited(handler(context, doc));
                             },
                     ),
                   ],

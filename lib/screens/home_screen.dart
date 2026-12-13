@@ -9,8 +9,10 @@ import '../providers/documents_provider.dart';
 import '../services/scan_flow.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/doc_card.dart';
+import '../widgets/export_sheet.dart';
 import '../widgets/glass_surface.dart';
 import 'document_detail_screen.dart';
+import 'settings_screen.dart';
 
 enum _DocSortMode { dateDesc, nameAsc }
 
@@ -93,11 +95,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: const Text('Export PDF / JPG'),
                     onTap: () {
                       Navigator.of(sheetCtx).pop();
-                      final handler =
-                          widget.onExportDocument ?? ScanFlow.onExportRequested;
-                      if (handler != null) {
-                        unawaited(handler(context, doc));
-                      }
+                      final handler = widget.onExportDocument ?? showExportSheet;
+                      unawaited(handler(context, doc));
                     },
                   ),
                   ListTile(
@@ -107,10 +106,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       Navigator.of(sheetCtx).pop();
                       final shareHandler = widget.onShareDocument ??
                           widget.onExportDocument ??
-                          ScanFlow.onExportRequested;
-                      if (shareHandler != null) {
-                        unawaited(shareHandler(context, doc));
-                      }
+                          showExportSheet;
+                      unawaited(shareHandler(context, doc));
                     },
                   ),
                   ListTile(
@@ -242,7 +239,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         GlassCircleButton(
                           icon: Icons.tune_rounded,
                           tooltip: 'Settings',
-                          onTap: widget.onOpenSettings ?? () {},
+                          onTap: widget.onOpenSettings ??
+                              () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const SettingsScreen(),
+                                    ),
+                                  ),
                         ),
                       ],
                     ),
@@ -323,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           documentId: doc.id,
                                           onExportRequested:
                                               widget.onExportDocument ??
-                                                  ScanFlow.onExportRequested,
+                                                  showExportSheet,
                                         ),
                                       ),
                                     ),

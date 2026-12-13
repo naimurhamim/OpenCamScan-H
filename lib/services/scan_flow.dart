@@ -6,7 +6,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
-import '../models/scan_document.dart';
 import '../providers/documents_provider.dart';
 import '../providers/scan_session_provider.dart';
 import '../scanner/scanner_engine.dart';
@@ -14,15 +13,12 @@ import '../screens/camera_screen.dart';
 import '../screens/crop_screen.dart';
 import '../screens/document_detail_screen.dart';
 import '../screens/filter_screen.dart';
+import '../widgets/export_sheet.dart';
 
 /// Shared navigation orchestrator for camera scan, gallery import, and multi-page session saving.
 abstract final class ScanFlow {
   static final ImagePicker _picker = ImagePicker();
   static const Uuid _uuid = Uuid();
-
-  /// Optional export handler wired once ExportSheet is available (M6).
-  static Future<void> Function(BuildContext context, ScanDocument doc)?
-      onExportRequested;
 
   static Future<void> startCameraScan(
     BuildContext context, {
@@ -154,7 +150,7 @@ abstract final class ScanFlow {
         MaterialPageRoute<void>(
           builder: (_) => DocumentDetailScreen(
             documentId: doc.id,
-            onExportRequested: onExportRequested,
+            onExportRequested: showExportSheet,
           ),
         ),
       );
@@ -174,7 +170,7 @@ abstract final class ScanFlow {
         MaterialPageRoute<void>(
           builder: (_) => DocumentDetailScreen(
             documentId: doc.id,
-            onExportRequested: onExportRequested,
+            onExportRequested: showExportSheet,
           ),
         ),
       );
