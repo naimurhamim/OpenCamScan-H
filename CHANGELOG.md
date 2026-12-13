@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [1.0.2] - 2026-12-13
+
+### Added
+- **One-Tap In-App Update Installer:** Downloads GitHub Release APKs right inside the app with a live progress dialog and opens Android's native Package Installer without leaving the app.
+- **ID Cards Dual-Sided Scan Layout:** Guided Front & Back ID card capture that auto-crops both sides and arranges them cleanly onto one print-ready white A4 page.
+- **Custom Signatures (`Sign`):** Smoothly draw signatures with finger (Black, Blue, or Red ink, adjustable stroke thickness) or scan a paper signature with automatic transparent background extraction, save reusable signatures offline, and drag/resize/rotate them anywhere on a document page.
+- **User-Defined Watermarks (`Add Watermark`):** Add customizable single or tiled diagonal text watermarks with live preview (adjustable text, color, opacity, font size, angle, and **Apply to all pages**).
+- **Universal Android Package + Instant Dart Updates:** Switched to a single Universal APK for simpler installs across all Android devices.
+
 ## [1.0.1] - 2026-12-13
 
 ### Added

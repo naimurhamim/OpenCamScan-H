@@ -77,22 +77,24 @@
 
 ## Key Features
 
-- **Familiar Single & Batch Scanning:** Clean, uncropped `4:3` camera viewfinder with **Single** mode (opens straight into Review) and **Batch** mode (queues pages into a bottom-right stacked thumbnail dock with quick **Undo**).
+- **Familiar Single, Batch & ID Card Scanning:** Clean, uncropped `4:3` camera viewfinder with **Single** mode (opens straight into Review), **Batch** mode (queues pages into a bottom-right stacked thumbnail dock with quick **Undo**), and guided **ID Cards** mode that scans both sides and arranges them onto one print-ready A4 sheet.
+- **Custom Signatures (`Sign`):** Draw your signature smoothly (Black, Blue, or Red ink) or photograph a signature on paper to extract a clean transparent signature, save reusable signatures offline, and drag, resize, or rotate them onto any page.
+- **User-Defined Watermarks:** Apply custom single or tiled diagonal text watermarks with live preview — customize text, color, opacity, size, angle, and optionally apply to all pages at once.
 - **Smart Edge Detection & Precision Cropping:** Automatically finds document outer borders (while ignoring boxes drawn inside notebooks), paired with manual 4-corner and edge-midpoint handles and a precision magnifier loupe.
 - **Sharp, Steady Captures:** Built-in anti-shake capture waits briefly for your hand to steady before snapping, along with optional camera shutter sound, tap-to-focus, and Flash control (`Off` / `Auto` / `Torch`).
 - **Dark Studio Review & Edit Carousel:** Swipe smoothly across scanned pages with instant **Compare** (`Original` vs enhanced scan), **Retake**, **Rotate Left**, **Crop**, **Delete**, inline document renaming, and **Apply to all pages** filters.
 - **5 Document Enhancement Filters:** Choose from **Original**, **Magic Color**, **Grayscale**, **B&W**, and **Lighten**, plus fine-grained **Brightness** and **Contrast** sliders — completely non-destructive so original captures remain safe.
 - **Multi-Page Organization & Folders:** Create local folders, move documents seamlessly, switch between List and Grid views, search instantly, reorder pages, and batch-delete.
-- **Watermark-Free PDF & JPG Export:** Export clean, watermark-free multi-page PDFs (`A4`, `Letter`, or `Fit Image` in `Small`, `Medium`, or `Best` quality) or crisp JPG images and share directly to any app.
+- **Watermark-Free PDF & JPG Export:** Export clean, ad-free multi-page PDFs (`A4`, `Letter`, or `Fit Image` in `Small`, `Medium`, or `Best` quality) or crisp JPG images and share directly to any app.
 - **Easy CamScanner Migration:** Bring in existing PDFs and images from another scanner via your phone's Share menu or bulk file import while preserving document names and scan dates.
-- **Built-In Update Checker:** Check for new GitHub releases directly inside the app (**Me → Check for Updates**).
+- **One-Tap In-App Updates:** Automatically checks GitHub Releases for newer versions, downloads the update inside the app with a progress bar, and launches the installer with one tap.
 - **Light & Dark Glass UI:** Clean frosted glass interface designed for fast, comfortable everyday scanning.
 
 ---
 
 ## Installation
 
-1. Download the latest APK (`arm64-v8a` for modern Android phones) from [**GitHub Releases**](https://github.com/naimurhamim/OpenCamScan-H/releases/latest).
+1. Download the latest **Universal APK** from [**GitHub Releases**](https://github.com/naimurhamim/OpenCamScan-H/releases/latest) (works on all supported Android devices).
 2. Install the APK on your Android device (allow installs from unknown sources if prompted).
 3. Open **OpenCamScan-H** and start scanning offline right away — no sign-in required.
 
@@ -112,10 +114,8 @@ Your documents belong only to you:
 
 Upcoming features planned for future releases:
 
-- Optional personal **Google Drive backup** (using your own account, strictly opt-in)
 - Offline **OCR Text Extraction**
-- **ID Cards** dual-sided scan layout
-- Custom **Signatures** & user-defined **Watermarks**
+- Optional personal **Google Drive backup** (using your own account, strictly opt-in)
 
 ---
 

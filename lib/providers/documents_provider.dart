@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -351,6 +353,43 @@ class DocumentsProvider extends ChangeNotifier {
     final nextPages = List<ScanPage>.from(doc.pages)..[pIdx] = updatedPage;
     _documents = List<ScanDocument>.from(_documents)
       ..[idx] = doc.copyWith(pages: nextPages, updatedAt: DateTime.now());
+    notifyListeners();
+    await _persistIndex();
+  }
+
+  /// Replaces a single page's rendered output image non-destructively (preserving [originalPath])
+  /// and refreshes its thumbnail and Flutter image cache.
+  Future<void> replacePageProcessedImage(
+    String docId,
+    String pageId,
+    String newProcessedTempPath,
+  ) =>
+      replaceMultiplePageProcessedImages(docId, {pageId: newProcessedTempPath});
+
+  /// Replaces processed images for one or more pages in [docId], refreshing thumbnails once cleanly.
+  Future<void> replaceMultiplePageProcessedImages(
+    String docId,
+    Map<String, String> pageIdToTempPath,
+  ) async {
+    if (pageIdToTempPath.isEmpty) return;
+    final idx = _documents.indexWhere((d) => d.id == docId);
+    if (idx < 0) return;
+
+    final doc = _documents[idx];
+    var changed = false;
+    for (final entry in pageIdToTempPath.entries) {
+      final page = doc.pages.where((p) => p.id == entry.key).firstOrNull;
+      if (page == null) continue;
+      final src = File(entry.value);
+      if (!src.existsSync()) continue;
+      await src.copy(page.processedPath);
+      await _storage.refreshPageThumbAndCache(page, _engine);
+      changed = true;
+    }
+
+    if (!changed) return;
+    _documents = List<ScanDocument>.from(_documents)
+      ..[idx] = doc.copyWith(updatedAt: DateTime.now());
     notifyListeners();
     await _persistIndex();
   }

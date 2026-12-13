@@ -36,6 +36,8 @@ class CameraScreen extends StatefulWidget {
     this.onOpenTools,
     this.retakeMode = false,
     this.retakePageNumber,
+    this.guideLabel,
+    this.idCardGuide = false,
   });
 
   final CameraScanMode initialMode;
@@ -50,6 +52,8 @@ class CameraScreen extends StatefulWidget {
   final VoidCallback? onOpenTools;
   final bool retakeMode;
   final int? retakePageNumber;
+  final String? guideLabel;
+  final bool idCardGuide;
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
@@ -748,7 +752,7 @@ class _CameraScreenState extends State<CameraScreen>
                 ),
               ),
               child: Text(
-                'Retake Page ${widget.retakePageNumber ?? 1}',
+                widget.guideLabel ?? 'Retake Page ${widget.retakePageNumber ?? 1}',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 12,
@@ -921,6 +925,10 @@ class _CameraScreenState extends State<CameraScreen>
                     previewPortraitSize: portraitSize,
                     previewFit: BoxFit.contain,
                     stabilityProgress: _tracker.stabilityProgress,
+                  ),
+                if (widget.idCardGuide)
+                  IgnorePointer(
+                    child: _IdCardGuideOverlay(accentColor: colors.primary),
                   ),
                 if (_holdingSteady)
                   Positioned(
@@ -1427,4 +1435,122 @@ class _ShutterButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _IdCardGuideOverlay extends StatelessWidget {
+  const _IdCardGuideOverlay({required this.accentColor});
+
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        final cardW = size.width * 0.86;
+        final cardH = (cardW / 1.586).clamp(80.0, size.height * 0.72);
+        final cardRect = Rect.fromCenter(
+          center: Offset(size.width / 2, size.height * 0.47),
+          width: cardW,
+          height: cardH,
+        );
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              painter: _IdCardGuidePainter(
+                cardRect: cardRect,
+                accentColor: accentColor,
+              ),
+            ),
+            Positioned(
+              left: 24,
+              right: 24,
+              top: cardRect.bottom + 14,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.68),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: const Text(
+                    'Align ID card inside the frame',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _IdCardGuidePainter extends CustomPainter {
+  const _IdCardGuidePainter({
+    required this.cardRect,
+    required this.accentColor,
+  });
+
+  final Rect cardRect;
+  final Color accentColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = Path()..addRect(Offset.zero & size);
+    final hole = Path()
+      ..addRRect(RRect.fromRectAndRadius(cardRect, const Radius.circular(14)));
+    final scrim = Path.combine(PathOperation.difference, full, hole);
+    canvas.drawPath(
+      scrim,
+      Paint()..color = Colors.black.withValues(alpha: 0.48),
+    );
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(cardRect, const Radius.circular(14)),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    const len = 24.0;
+    final bracketPaint = Paint()
+      ..color = accentColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round;
+
+    final l = cardRect.left;
+    final r = cardRect.right;
+    final t = cardRect.top;
+    final b = cardRect.bottom;
+
+    // Top-left
+    canvas.drawLine(Offset(l, t + len), Offset(l, t + 10), bracketPaint);
+    canvas.drawLine(Offset(l + 10, t), Offset(l + len, t), bracketPaint);
+    // Top-right
+    canvas.drawLine(Offset(r - len, t), Offset(r - 10, t), bracketPaint);
+    canvas.drawLine(Offset(r, t + 10), Offset(r, t + len), bracketPaint);
+    // Bottom-left
+    canvas.drawLine(Offset(l, b - len), Offset(l, b - 10), bracketPaint);
+    canvas.drawLine(Offset(l + 10, b), Offset(l + len, b), bracketPaint);
+    // Bottom-right
+    canvas.drawLine(Offset(r - len, b), Offset(r - 10, b), bracketPaint);
+    canvas.drawLine(Offset(r, b - len), Offset(r, b - 10), bracketPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _IdCardGuidePainter oldDelegate) =>
+      oldDelegate.cardRect != cardRect || oldDelegate.accentColor != accentColor;
 }

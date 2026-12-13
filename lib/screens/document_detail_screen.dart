@@ -14,6 +14,8 @@ import '../widgets/export_sheet.dart';
 import '../widgets/glass_surface.dart';
 import 'crop_screen.dart';
 import 'filter_screen.dart';
+import 'page_sign_screen.dart';
+import 'watermark_screen.dart';
 
 /// Multi-page document viewer & editor with drag reordering, re-crop, filter,
 /// rotation, page deletion, adding pages, and export.
@@ -108,7 +110,39 @@ class DocumentDetailScreen extends StatelessWidget {
     }
   }
 
-  void _openFullPreview(BuildContext context, ScanPage page, int pageNumber) {
+  Future<void> _signPage(
+    BuildContext context,
+    ScanDocument doc,
+    ScanPage page,
+  ) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => PageSignScreen(document: doc, page: page),
+      ),
+    );
+  }
+
+  Future<void> _watermarkPage(
+    BuildContext context,
+    ScanDocument doc,
+    int pageIndex,
+  ) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => WatermarkScreen(
+          document: doc,
+          initialPageIndex: pageIndex,
+        ),
+      ),
+    );
+  }
+
+  void _openFullPreview(
+    BuildContext context,
+    ScanPage page,
+    int pageNumber,
+    int cacheEpoch,
+  ) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (ctx) => Scaffold(
@@ -124,6 +158,7 @@ class DocumentDetailScreen extends StatelessWidget {
               maxScale: 5.0,
               child: Image.file(
                 File(page.processedPath),
+                key: ValueKey('${page.processedPath}-$cacheEpoch'),
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.medium,
               ),
@@ -262,14 +297,21 @@ class DocumentDetailScreen extends StatelessWidget {
                         ),
                         itemBuilder: (context, index) {
                           final page = doc.pages[index];
+                          final cacheEpoch =
+                              doc.updatedAt.microsecondsSinceEpoch;
                           return Padding(
                             key: ValueKey(page.id),
                             padding: const EdgeInsets.only(bottom: AppSpacing.md),
                             child: _PageTile(
                               page: page,
                               index: index,
-                              onTapPreview: () =>
-                                  _openFullPreview(context, page, index + 1),
+                              cacheEpoch: cacheEpoch,
+                              onTapPreview: () => _openFullPreview(
+                                context,
+                                page,
+                                index + 1,
+                                cacheEpoch,
+                              ),
                               onReCrop: () =>
                                   unawaited(_reCropPage(context, doc, page)),
                               onFilter: () =>
@@ -279,6 +321,10 @@ class DocumentDetailScreen extends StatelessWidget {
                                     .read<DocumentsProvider>()
                                     .rotatePage(doc.id, page.id),
                               ),
+                              onSign: () =>
+                                  unawaited(_signPage(context, doc, page)),
+                              onWatermark: () =>
+                                  unawaited(_watermarkPage(context, doc, index)),
                               onDelete: () => unawaited(
                                 _confirmDeletePage(context, doc, page),
                               ),
@@ -336,19 +382,25 @@ class _PageTile extends StatelessWidget {
   const _PageTile({
     required this.page,
     required this.index,
+    required this.cacheEpoch,
     required this.onTapPreview,
     required this.onReCrop,
     required this.onFilter,
     required this.onRotate,
+    required this.onSign,
+    required this.onWatermark,
     required this.onDelete,
   });
 
   final ScanPage page;
   final int index;
+  final int cacheEpoch;
   final VoidCallback onTapPreview;
   final VoidCallback onReCrop;
   final VoidCallback onFilter;
   final VoidCallback onRotate;
+  final VoidCallback onSign;
+  final VoidCallback onWatermark;
   final VoidCallback onDelete;
 
   @override
@@ -368,6 +420,7 @@ class _PageTile extends StatelessWidget {
               child: hasImg
                   ? Image.file(
                       File(page.thumbPath),
+                      key: ValueKey('${page.thumbPath}-$cacheEpoch'),
                       width: 68,
                       height: 92,
                       fit: BoxFit.cover,
@@ -415,6 +468,16 @@ class _PageTile extends StatelessWidget {
                       icon: Icons.rotate_right_rounded,
                       tooltip: 'Rotate',
                       onTap: onRotate,
+                    ),
+                    _MiniAction(
+                      icon: Icons.draw_rounded,
+                      tooltip: 'Sign',
+                      onTap: onSign,
+                    ),
+                    _MiniAction(
+                      icon: Icons.branding_watermark_outlined,
+                      tooltip: 'Watermark',
+                      onTap: onWatermark,
                     ),
                     _MiniAction(
                       icon: Icons.delete_outline_rounded,

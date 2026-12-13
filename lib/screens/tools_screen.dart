@@ -79,6 +79,12 @@ class ToolsScreen extends StatelessWidget {
                 ),
               ),
             ),
+            QuickToolTile(
+              icon: Icons.badge_rounded,
+              label: 'ID Cards',
+              tintColor: colors.sunny,
+              onTap: () => unawaited(ScanFlow.startIdCardScan(context)),
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -96,6 +102,24 @@ class ToolsScreen extends StatelessWidget {
               label: 'Import Files',
               tintColor: colors.warning,
               onTap: () => unawaited(runBulkImportWithProgress(context)),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _ToolCategoryCard(
+          title: 'Edit',
+          items: [
+            QuickToolTile(
+              icon: Icons.draw_rounded,
+              label: 'Sign',
+              tintColor: colors.primary,
+              onTap: () => unawaited(launchSignTool(context)),
+            ),
+            QuickToolTile(
+              icon: Icons.branding_watermark_rounded,
+              label: 'Watermark',
+              tintColor: colors.coral,
+              onTap: () => unawaited(launchWatermarkTool(context)),
             ),
           ],
         ),
@@ -141,7 +165,7 @@ class ToolsScreen extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  'More tools (ID Cards, OCR Text, Sign, Watermark) will be added in future updates.',
+                  'More tools (Offline OCR Text, Google Drive Backup) will be added in future updates.',
                   style: textTheme.bodySmall,
                 ),
               ),

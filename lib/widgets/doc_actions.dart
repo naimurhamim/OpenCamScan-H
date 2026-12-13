@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,8 @@ import '../models/scan_document.dart';
 import '../models/scan_folder.dart';
 import '../providers/documents_provider.dart';
 import '../screens/document_detail_screen.dart';
+import '../screens/page_sign_screen.dart';
+import '../screens/watermark_screen.dart';
 import '../theme/app_tokens.dart';
 import 'export_sheet.dart';
 import 'glass_surface.dart';
@@ -364,10 +367,13 @@ Future<void> showMoveToFolderSheet(
   );
 }
 
-/// Lets the user select a document before opening PDF or JPG export.
-Future<void> showDocumentPickerForExport(
+/// Reusable picker for selecting a non-empty local document.
+/// Automatically selects the only available document when only one exists.
+Future<ScanDocument?> showDocumentPicker(
   BuildContext context, {
-  required ExportFormat format,
+  required String title,
+  required IconData icon,
+  Color? iconColor,
 }) async {
   final docs = context.read<DocumentsProvider>().documents;
   final nonEmpty = docs.where((d) => d.pages.isNotEmpty).toList(growable: false);
@@ -375,14 +381,13 @@ Future<void> showDocumentPickerForExport(
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Scan or import a document first.')),
     );
-    return;
+    return null;
   }
   if (nonEmpty.length == 1) {
-    await showExportSheet(context, nonEmpty.first, initialFormat: format);
-    return;
+    return nonEmpty.first;
   }
 
-  final picked = await showModalBottomSheet<ScanDocument>(
+  return showModalBottomSheet<ScanDocument>(
     context: context,
     isScrollControlled: true,
     builder: (sheetCtx) {
@@ -408,9 +413,7 @@ Future<void> showDocumentPickerForExport(
                       horizontal: AppSpacing.lg,
                     ),
                     child: Text(
-                      format == ExportFormat.pdf
-                          ? 'Choose Document for PDF'
-                          : 'Choose Document for JPG',
+                      title,
                       style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -426,12 +429,8 @@ Future<void> showDocumentPickerForExport(
                         final doc = nonEmpty[index];
                         return ListTile(
                           leading: Icon(
-                            format == ExportFormat.pdf
-                                ? Icons.picture_as_pdf_rounded
-                                : Icons.image_rounded,
-                            color: format == ExportFormat.pdf
-                                ? colors.coral
-                                : colors.primary,
+                            icon,
+                            color: iconColor ?? colors.primary,
                           ),
                           title: Text(
                             doc.title,
@@ -451,6 +450,158 @@ Future<void> showDocumentPickerForExport(
         ),
       );
     },
+  );
+}
+
+/// Returns a chosen 0-based page index for [doc], skipping the sheet on single-page docs.
+Future<int?> showPagePickerIfNeeded(
+  BuildContext context,
+  ScanDocument doc, {
+  required String title,
+}) async {
+  if (doc.pages.isEmpty) return null;
+  if (doc.pages.length == 1) return 0;
+
+  return showModalBottomSheet<int>(
+    context: context,
+    isScrollControlled: true,
+    builder: (sheetCtx) {
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: GlassContainer(
+            blur: 18,
+            elevated: true,
+            borderRadius: AppRadius.xl,
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.65,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
+                    child: Text(
+                      title,
+                      style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: doc.pages.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, index) {
+                        final page = doc.pages[index];
+                        final hasThumb = File(page.thumbPath).existsSync();
+                        return ListTile(
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: hasThumb
+                                ? Image.file(
+                                    File(page.thumbPath),
+                                    key: ValueKey(
+                                      '${page.thumbPath}-${doc.updatedAt.microsecondsSinceEpoch}',
+                                    ),
+                                    width: 36,
+                                    height: 46,
+                                    fit: BoxFit.cover,
+                                  )
+                                : const SizedBox(
+                                    width: 36,
+                                    height: 46,
+                                    child: Icon(Icons.description_outlined),
+                                  ),
+                          ),
+                          title: Text('Page ${index + 1}'),
+                          subtitle: Text(page.filter.label),
+                          onTap: () => Navigator.of(sheetCtx).pop(index),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Prompts user to choose a document and page, then opens [PageSignScreen].
+Future<void> launchSignTool(BuildContext context) async {
+  final doc = await showDocumentPicker(
+    context,
+    title: 'Choose Document to Sign',
+    icon: Icons.draw_rounded,
+  );
+  if (doc == null || !context.mounted) return;
+
+  final pageIndex = await showPagePickerIfNeeded(
+    context,
+    doc,
+    title: 'Choose Page to Sign',
+  );
+  if (pageIndex == null ||
+      pageIndex < 0 ||
+      pageIndex >= doc.pages.length ||
+      !context.mounted) {
+    return;
+  }
+
+  await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      builder: (_) => PageSignScreen(
+        document: doc,
+        page: doc.pages[pageIndex],
+      ),
+    ),
+  );
+}
+
+/// Prompts user to choose a document, then opens [WatermarkScreen].
+Future<void> launchWatermarkTool(BuildContext context) async {
+  final colors = context.appColors;
+  final doc = await showDocumentPicker(
+    context,
+    title: 'Choose Document for Watermark',
+    icon: Icons.branding_watermark_rounded,
+    iconColor: colors.coral,
+  );
+  if (doc == null || !context.mounted) return;
+
+  await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      builder: (_) => WatermarkScreen(document: doc),
+    ),
+  );
+}
+
+/// Lets the user select a document before opening PDF or JPG export.
+Future<void> showDocumentPickerForExport(
+  BuildContext context, {
+  required ExportFormat format,
+}) async {
+  final colors = context.appColors;
+  final picked = await showDocumentPicker(
+    context,
+    title: format == ExportFormat.pdf
+        ? 'Choose Document for PDF'
+        : 'Choose Document for JPG',
+    icon: format == ExportFormat.pdf
+        ? Icons.picture_as_pdf_rounded
+        : Icons.image_rounded,
+    iconColor: format == ExportFormat.pdf ? colors.coral : colors.primary,
   );
 
   if (picked != null && context.mounted) {

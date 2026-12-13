@@ -16,7 +16,7 @@ class UpdateProvider extends ChangeNotifier {
   })  : _httpClient = httpClient,
         _currentVersionOverride = currentVersionOverride,
         _autoPromptDialog = autoPromptDialog,
-        _currentVersion = currentVersionOverride ?? '1.0.1' {
+        _currentVersion = currentVersionOverride ?? '1.0.2' {
     unawaited(_init(autoCheckOnStart: autoCheckOnStart));
   }
 

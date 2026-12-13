@@ -46,6 +46,9 @@ class DocCard extends StatelessWidget {
                   if (hasCover)
                     Image.file(
                       File(cover),
+                      key: ValueKey(
+                        '$cover-${document.updatedAt.microsecondsSinceEpoch}',
+                      ),
                       fit: BoxFit.cover,
                       filterQuality: FilterQuality.medium,
                     )

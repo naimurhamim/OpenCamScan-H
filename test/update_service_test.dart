@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -209,6 +210,96 @@ void main() {
       expect(provider.showTopBanner, isFalse);
       expect(provider.shouldPromptUpdateDialog, isFalse);
       provider.dispose();
+    });
+  });
+
+  group('UpdateService in-app APK downloader', () {
+    test('isDirectApkUrl detects APK URLs cleanly', () {
+      expect(
+        UpdateService.isDirectApkUrl(
+          'https://github.com/naimurhamim/OpenCamScan-H/releases/download/v1.0.2/OpenCamScan-H-v1.0.2-universal.apk',
+        ),
+        isTrue,
+      );
+      expect(
+        UpdateService.isDirectApkUrl(
+          'https://example.com/app.APK?token=abc',
+        ),
+        isTrue,
+      );
+      expect(
+        UpdateService.isDirectApkUrl(
+          'https://github.com/naimurhamim/OpenCamScan-H/releases',
+        ),
+        isFalse,
+      );
+    });
+
+    test('downloadApkToFile streams chunks, reports progress, and cleans temp part', () async {
+      final tmpDir = await Directory.systemTemp.createTemp('opencamscan_dl_');
+      addTearDown(() async {
+        if (tmpDir.existsSync()) await tmpDir.delete(recursive: true);
+      });
+
+      final payload = List<int>.generate(4096, (i) => i % 251);
+      final client = MockClient.streaming((request, _) async {
+        final stream = Stream<List<int>>.fromIterable([
+          payload.sublist(0, 1500),
+          payload.sublist(1500),
+        ]);
+        return http.StreamedResponse(
+          stream,
+          200,
+          contentLength: payload.length,
+        );
+      });
+
+      final progressEvents = <(int, int)>[];
+      final dest = File('${tmpDir.path}${Platform.pathSeparator}update.apk');
+      final saved = await UpdateService.downloadApkToFile(
+        url: 'https://example.com/update.apk',
+        destination: dest,
+        client: client,
+        onProgress: (received, total) => progressEvents.add((received, total)),
+      );
+
+      expect(saved.existsSync(), isTrue);
+      expect(saved.readAsBytesSync(), payload);
+      expect(File('${dest.path}.part').existsSync(), isFalse);
+      expect(progressEvents.last, (payload.length, payload.length));
+    });
+
+    test('downloadApkToFile deletes partial file when cancelled mid-stream', () async {
+      final tmpDir = await Directory.systemTemp.createTemp('opencamscan_cancel_');
+      addTearDown(() async {
+        if (tmpDir.existsSync()) await tmpDir.delete(recursive: true);
+      });
+
+      var cancelFlag = false;
+      final client = MockClient.streaming((_, _) async {
+        final stream = Stream<List<int>>.fromIterable([
+          [1, 2, 3, 4],
+          [5, 6, 7, 8],
+        ]);
+        return http.StreamedResponse(stream, 200, contentLength: 8);
+      });
+
+      final dest = File('${tmpDir.path}${Platform.pathSeparator}cancelled.apk');
+      await expectLater(
+        () => UpdateService.downloadApkToFile(
+          url: 'https://example.com/update.apk',
+          destination: dest,
+          client: client,
+          onProgress: (received, _) {
+            if (received > 0) cancelFlag = true;
+          },
+          isCancelled: () => cancelFlag,
+        ),
+        throwsA(isA<DownloadCancelledException>()),
+      );
+
+      expect(dest.existsSync(), isFalse);
+      expect(File('${dest.path}.part').existsSync(), isFalse);
     });
   });
 }
