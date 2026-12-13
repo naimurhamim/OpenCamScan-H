@@ -1,17 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Persists user preferences (theme mode and scanner defaults) locally.
+import '../models/filter_type.dart';
+import '../models/pdf_options.dart';
+
+/// Persists user preferences (theme mode, scanner defaults, PDF export defaults) locally.
 class SettingsProvider extends ChangeNotifier {
   static const String _themeModeKey = 'settings.theme_mode';
   static const String _autoCaptureKey = 'settings.auto_capture';
+  static const String _defaultFilterKey = 'settings.default_filter';
+  static const String _defaultPdfPageSizeKey = 'settings.pdf_page_size';
+  static const String _defaultPdfQualityKey = 'settings.pdf_quality';
 
   ThemeMode _themeMode = ThemeMode.system;
   bool _autoCapture = true;
+  FilterType _defaultFilter = FilterType.magicColor;
+  PdfPageSize _defaultPdfPageSize = PdfPageSize.a4;
+  PdfQuality _defaultPdfQuality = PdfQuality.medium;
   bool _loaded = false;
 
   ThemeMode get themeMode => _themeMode;
   bool get autoCapture => _autoCapture;
+  FilterType get defaultFilter => _defaultFilter;
+  PdfPageSize get defaultPdfPageSize => _defaultPdfPageSize;
+  PdfQuality get defaultPdfQuality => _defaultPdfQuality;
   bool get loaded => _loaded;
 
   Future<void> load() async {
@@ -21,6 +33,11 @@ class SettingsProvider extends ChangeNotifier {
       _themeMode = ThemeMode.values[modeIdx];
     }
     _autoCapture = prefs.getBool(_autoCaptureKey) ?? true;
+    _defaultFilter = FilterType.fromName(prefs.getString(_defaultFilterKey));
+    _defaultPdfPageSize =
+        PdfPageSize.fromName(prefs.getString(_defaultPdfPageSizeKey));
+    _defaultPdfQuality =
+        PdfQuality.fromName(prefs.getString(_defaultPdfQualityKey));
     _loaded = true;
     notifyListeners();
   }
@@ -39,5 +56,29 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_autoCaptureKey, enabled);
+  }
+
+  Future<void> setDefaultFilter(FilterType filter) async {
+    if (_defaultFilter == filter) return;
+    _defaultFilter = filter;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_defaultFilterKey, filter.name);
+  }
+
+  Future<void> setDefaultPdfPageSize(PdfPageSize size) async {
+    if (_defaultPdfPageSize == size) return;
+    _defaultPdfPageSize = size;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_defaultPdfPageSizeKey, size.name);
+  }
+
+  Future<void> setDefaultPdfQuality(PdfQuality quality) async {
+    if (_defaultPdfQuality == quality) return;
+    _defaultPdfQuality = quality;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_defaultPdfQualityKey, quality.name);
   }
 }
