@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'providers/documents_provider.dart';
+import 'providers/scan_session_provider.dart';
+import 'providers/settings_provider.dart';
+import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
+import 'theme/app_theme.dart';
+
+/// Root OpenCamScan-H application wiring providers, frosted glass themes, and splash gate.
+class OpenCamScanApp extends StatelessWidget {
+  const OpenCamScanApp({super.key, this.skipSplash = false});
+
+  final bool skipSplash;
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<SettingsProvider>(
+          create: (_) => SettingsProvider()..load(),
+        ),
+        ChangeNotifierProvider<DocumentsProvider>(
+          create: (_) => DocumentsProvider()..load(),
+        ),
+        ChangeNotifierProvider<ScanSessionProvider>(
+          create: (_) => ScanSessionProvider(),
+        ),
+      ],
+      child: Consumer<SettingsProvider>(
+        builder: (context, settings, _) {
+          return MaterialApp(
+            title: 'OpenCamScan-H',
+            debugShowCheckedModeBanner: false,
+            themeMode: settings.themeMode,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            home: _EntryGate(skipSplash: skipSplash),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _EntryGate extends StatefulWidget {
+  const _EntryGate({required this.skipSplash});
+
+  final bool skipSplash;
+
+  @override
+  State<_EntryGate> createState() => _EntryGateState();
+}
+
+class _EntryGateState extends State<_EntryGate> {
+  late bool _showingSplash;
+
+  @override
+  void initState() {
+    super.initState();
+    _showingSplash = !widget.skipSplash;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
+    final child = _showingSplash
+        ? SplashScreen(
+            key: const ValueKey('splash'),
+            onFinished: () {
+              if (mounted) setState(() => _showingSplash = false);
+            },
+          )
+        : const HomeScreen(key: ValueKey('home'));
+
+    return AnimatedSwitcher(
+      duration:
+          disableAnim ? Duration.zero : const Duration(milliseconds: 300),
+      child: child,
+    );
+  }
+}

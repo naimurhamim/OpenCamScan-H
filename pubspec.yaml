@@ -1,0 +1,70 @@
+name: opencamscan
+description: "OpenCamScan-H — Open-source, lightweight, offline Android document scanner."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  opencv_dart: ^2.2.2
+  camera: ^0.12.0+2
+  image_picker: ^1.2.4
+  pdf: ^3.12.0
+  provider: ^6.1.6
+  path_provider: ^2.1.6
+  shared_preferences: ^2.5.6
+  share_plus: ^13.3.1
+  file_picker: ^13.6.1
+  uuid: ^4.7.0
+  intl: ^0.20.3
+  permission_handler: ^12.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+dependency_overrides:
+  # pdf 3.12 pins archive <4.1 while image 4.11 calls decodeLazy (added in newer archive)
+  image: 4.10.1
+
+hooks:
+  user_defines:
+    dartcv4:
+      include_modules:
+        - core
+        - imgproc
+        - imgcodecs
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Manrope-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Manrope-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Manrope-ExtraBold.ttf
+          weight: 800
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/app_logo.png"
+  adaptive_icon_background: "#D4F1FB"
+  adaptive_icon_foreground: "assets/images/app_logo_foreground.png"
