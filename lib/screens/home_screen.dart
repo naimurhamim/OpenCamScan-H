@@ -136,55 +136,106 @@ class _HomeScreenState extends State<HomeScreen> {
               horizontal: AppSpacing.xs,
               vertical: AppSpacing.sm,
             ),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: QuickToolTile(
-                    icon: Icons.document_scanner_rounded,
-                    label: 'Smart Scan',
-                    tintColor: colors.primary,
-                    circleSize: 44,
-                    onTap: () => unawaited(
-                      ScanFlow.startCameraScan(
-                        context,
-                        initialMode: CameraScanMode.single,
-                        onOpenTools: widget.onOpenTools,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: QuickToolTile(
+                        icon: Icons.document_scanner_rounded,
+                        label: 'Smart Scan',
+                        tintColor: colors.primary,
+                        circleSize: 44,
+                        onTap: () => unawaited(
+                          ScanFlow.startCameraScan(
+                            context,
+                            initialMode: CameraScanMode.single,
+                            onOpenTools: widget.onOpenTools,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                Expanded(
-                  child: QuickToolTile(
-                    icon: Icons.burst_mode_rounded,
-                    label: 'Batch Scan',
-                    tintColor: colors.coral,
-                    circleSize: 44,
-                    onTap: () => unawaited(
-                      ScanFlow.startCameraScan(
-                        context,
-                        initialMode: CameraScanMode.batch,
-                        onOpenTools: widget.onOpenTools,
+                    Expanded(
+                      child: QuickToolTile(
+                        icon: Icons.burst_mode_rounded,
+                        label: 'Batch Scan',
+                        tintColor: colors.coral,
+                        circleSize: 44,
+                        onTap: () => unawaited(
+                          ScanFlow.startCameraScan(
+                            context,
+                            initialMode: CameraScanMode.batch,
+                            onOpenTools: widget.onOpenTools,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    Expanded(
+                      child: QuickToolTile(
+                        icon: Icons.photo_library_rounded,
+                        label: 'Import Images',
+                        tintColor: colors.success,
+                        circleSize: 44,
+                        onTap: () =>
+                            unawaited(ScanFlow.startGalleryImport(context)),
+                      ),
+                    ),
+                    Expanded(
+                      child: QuickToolTile(
+                        icon: Icons.drive_folder_upload_rounded,
+                        label: 'Import Files',
+                        tintColor: colors.warning,
+                        circleSize: 44,
+                        onTap: () =>
+                            unawaited(runBulkImportWithProgress(context)),
+                      ),
+                    ),
+                  ],
                 ),
-                Expanded(
-                  child: QuickToolTile(
-                    icon: Icons.photo_library_rounded,
-                    label: 'Import Images',
-                    tintColor: colors.success,
-                    circleSize: 44,
-                    onTap: () => unawaited(ScanFlow.startGalleryImport(context)),
-                  ),
-                ),
-                Expanded(
-                  child: QuickToolTile(
-                    icon: Icons.drive_folder_upload_rounded,
-                    label: 'Import Files',
-                    tintColor: colors.warning,
-                    circleSize: 44,
-                    onTap: () => unawaited(runBulkImportWithProgress(context)),
-                  ),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: QuickToolTile(
+                        icon: Icons.badge_rounded,
+                        label: 'ID Cards',
+                        tintColor: colors.sunny,
+                        circleSize: 44,
+                        onTap: () =>
+                            unawaited(ScanFlow.startIdCardScan(context)),
+                      ),
+                    ),
+                    Expanded(
+                      child: QuickToolTile(
+                        icon: Icons.draw_rounded,
+                        label: 'Sign',
+                        tintColor: colors.primary,
+                        circleSize: 44,
+                        onTap: () => unawaited(launchSignTool(context)),
+                      ),
+                    ),
+                    Expanded(
+                      child: QuickToolTile(
+                        icon: Icons.branding_watermark_rounded,
+                        label: 'Watermark',
+                        tintColor: colors.coral,
+                        circleSize: 44,
+                        onTap: () => unawaited(launchWatermarkTool(context)),
+                      ),
+                    ),
+                    Expanded(
+                      child: QuickToolTile(
+                        icon: Icons.grid_view_rounded,
+                        label: 'All',
+                        tintColor: colors.success,
+                        circleSize: 44,
+                        onTap: () => widget.onOpenTools?.call(),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

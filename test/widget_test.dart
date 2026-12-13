@@ -70,8 +70,17 @@ void main() {
     expect(find.text('Batch Scan'), findsOneWidget);
     expect(find.text('Import Images'), findsOneWidget);
     expect(find.text('Import Files'), findsOneWidget);
+    expect(find.text('ID Cards'), findsOneWidget);
+    expect(find.text('Sign'), findsOneWidget);
+    expect(find.text('Watermark'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
     expect(find.text('Recents'), findsOneWidget);
     expect(find.text('No documents yet'), findsOneWidget);
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(find.text('100% Offline'), findsOneWidget);
+    expect(find.text('Export JPG'), findsOneWidget);
   });
 
   testWidgets('Home displays persisted Recents list with quick actions and search filter', (
