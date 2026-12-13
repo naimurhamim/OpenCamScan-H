@@ -7,13 +7,13 @@ import '../models/pdf_options.dart';
 /// Persists user preferences (theme mode, scanner defaults, PDF export defaults) locally.
 class SettingsProvider extends ChangeNotifier {
   static const String _themeModeKey = 'settings.theme_mode';
-  static const String _autoCaptureKey = 'settings.auto_capture';
+  static const String _autoCaptureKey = 'settings.live_auto_detect';
   static const String _defaultFilterKey = 'settings.default_filter';
   static const String _defaultPdfPageSizeKey = 'settings.pdf_page_size';
   static const String _defaultPdfQualityKey = 'settings.pdf_quality';
 
   ThemeMode _themeMode = ThemeMode.system;
-  bool _autoCapture = true;
+  bool _autoCapture = false;
   FilterType _defaultFilter = FilterType.magicColor;
   PdfPageSize _defaultPdfPageSize = PdfPageSize.a4;
   PdfQuality _defaultPdfQuality = PdfQuality.medium;
@@ -32,7 +32,7 @@ class SettingsProvider extends ChangeNotifier {
     if (modeIdx != null && modeIdx >= 0 && modeIdx < ThemeMode.values.length) {
       _themeMode = ThemeMode.values[modeIdx];
     }
-    _autoCapture = prefs.getBool(_autoCaptureKey) ?? true;
+    _autoCapture = prefs.getBool(_autoCaptureKey) ?? false;
     _defaultFilter = FilterType.fromName(prefs.getString(_defaultFilterKey));
     _defaultPdfPageSize =
         PdfPageSize.fromName(prefs.getString(_defaultPdfPageSizeKey));

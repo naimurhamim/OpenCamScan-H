@@ -7,7 +7,8 @@ import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'geometry.dart';
 
 /// Runs multi-candidate edge + region detection with morphological text erasure,
-/// gradient edge-support scoring, `approxPolyN` fallback, and bucketed Hough
+/// gradient edge-support scoring, inside-vs-outside region contrast filtering,
+/// outer-quad enclosure priority, `approxPolyN` fallback, and bucketed Hough
 /// line intersection on a single OpenCV matrix (1-channel gray or 3-channel BGR).
 /// Returns normalized [0..1] coordinates, or null if no valid document quad is found.
 Quad? detectQuadInMat(cv.Mat src) {
@@ -67,7 +68,11 @@ Quad? detectQuadInMat(cv.Mat src) {
     grayBlur = cv.gaussianBlur(gray, (5, 5), 0);
 
     gradMag = _buildCombinedGradient(textErasedBlur, grayBlur);
-    final gradBytes = _extractContinuousGrayBytes(gradMag, rw, rh);
+    final gradBytes = _extractContinuousBytes(gradMag, rw, rh, 1);
+    final grayBytes = _extractContinuousBytes(gray, rw, rh, 1);
+    final bgrBytes = resized.channels == 3
+        ? _extractContinuousBytes(resized, rw, rh, 3)
+        : null;
 
     // 1–3: Canny edge maps at low, mid, and CLAHE-equalized contrast.
     cannyMaps.add(_buildCannyClosed(textErasedBlur, 20.0, 60.0, kernel3, kernel5));
@@ -90,44 +95,64 @@ Quad? detectQuadInMat(cv.Mat src) {
       regionMaps.addAll(satMaps);
     }
 
-    Quad? bestQuad;
-    var bestScore = -1.0;
+    final candidates = <_CandidateQuad>[];
 
-    void evaluateMap(cv.Mat map) {
-      final result = _bestContourQuad(
+    for (final map in cannyMaps) {
+      _collectContourCandidates(
         map,
         rw.toDouble(),
         rh.toDouble(),
         gradBytes,
+        grayBytes,
+        bgrBytes,
         rw,
         rh,
+        candidates,
       );
-      if (result != null && result.score > bestScore) {
-        bestScore = result.score;
-        bestQuad = result.quad;
-      }
-    }
-
-    for (final map in cannyMaps) {
-      evaluateMap(map);
     }
     for (final map in regionMaps) {
-      evaluateMap(map);
+      _collectContourCandidates(
+        map,
+        rw.toDouble(),
+        rh.toDouble(),
+        gradBytes,
+        grayBytes,
+        bgrBytes,
+        rw,
+        rh,
+        candidates,
+      );
     }
+
+    var bestQuad = _selectBestOuterQuad(
+      candidates,
+      rw.toDouble(),
+      rh.toDouble(),
+    );
 
     // Fallback: bucketed Hough line intersection across Canny maps.
     if (bestQuad == null) {
+      final houghCandidates = <_CandidateQuad>[];
       for (final map in cannyMaps) {
-        final houghResult = _houghFallbackQuad(map, rw, rh, gradBytes);
-        if (houghResult != null && houghResult.score > bestScore) {
-          bestScore = houghResult.score;
-          bestQuad = houghResult.quad;
-        }
+        final hough = _houghFallbackQuad(
+          map,
+          rw,
+          rh,
+          gradBytes,
+          grayBytes,
+          bgrBytes,
+        );
+        if (hough != null) houghCandidates.add(hough);
       }
+      bestQuad = _selectBestOuterQuad(
+        houghCandidates,
+        rw.toDouble(),
+        rh.toDouble(),
+      );
     }
 
     if (bestQuad == null) return null;
-    return bestQuad!.toNormalized(rw.toDouble(), rh.toDouble()).clamped();
+    return bestQuad.toNormalized(rw.toDouble(), rh.toDouble()).clamped();
   } finally {
     for (final m in cannyMaps) {
       m.dispose();
@@ -180,16 +205,28 @@ cv.Mat _buildCombinedGradient(cv.Mat textErasedBlur, cv.Mat grayBlur) {
   }
 }
 
-Uint8List _extractContinuousGrayBytes(cv.Mat mat, int w, int h) {
+Uint8List _extractContinuousBytes(cv.Mat mat, int w, int h, int channels) {
   final raw = mat.data;
-  final total = w * h;
+  final total = w * h * channels;
   if (mat.isContinuous && raw.length >= total) {
     return Uint8List.fromList(Uint8List.sublistView(raw, 0, total));
   }
   final out = Uint8List(total);
-  for (var y = 0; y < h; y++) {
-    for (var x = 0; x < w; x++) {
-      out[y * w + x] = mat.atU8(y, i1: x);
+  if (channels == 1) {
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        out[y * w + x] = mat.atU8(y, i1: x);
+      }
+    }
+  } else {
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final px = mat.atPixel(y, x);
+        final base = (y * w + x) * channels;
+        for (var c = 0; c < channels; c++) {
+          out[base + c] = px[c].toInt();
+        }
+      }
     }
   }
   return out;
@@ -356,19 +393,30 @@ List<cv.Mat> _buildSaturationMaps(
   }
 }
 
-class _ScoredQuad {
-  const _ScoredQuad(this.quad, this.score);
+class _CandidateQuad {
+  const _CandidateQuad({
+    required this.quad,
+    required this.score,
+    required this.area,
+    required this.regionContrast,
+  });
+
   final Quad quad;
   final double score;
+  final double area;
+  final double regionContrast;
 }
 
-_ScoredQuad? _bestContourQuad(
+void _collectContourCandidates(
   cv.Mat map,
   double w,
   double h,
   Uint8List gradData,
+  Uint8List grayBytes,
+  Uint8List? bgrBytes,
   int gradW,
   int gradH,
+  List<_CandidateQuad> out,
 ) {
   final (contours, hierarchy) = cv.findContours(
     map,
@@ -376,7 +424,7 @@ _ScoredQuad? _bestContourQuad(
     cv.CHAIN_APPROX_SIMPLE,
   );
   try {
-    if (contours.isEmpty) return null;
+    if (contours.isEmpty) return;
 
     final frameArea = w * h;
     final minArea = 0.07 * frameArea;
@@ -389,12 +437,10 @@ _ScoredQuad? _bestContourQuad(
         indexed.add((idx: i, area: area));
       }
     }
-    if (indexed.isEmpty) return null;
+    if (indexed.isEmpty) return;
     indexed.sort((a, b) => b.area.compareTo(a.area));
 
     final topCount = math.min(8, indexed.length);
-    Quad? bestQuad;
-    var bestScore = -1.0;
 
     void tryEvaluatePoints(cv.VecPoint approx, double hullArea) {
       if (approx.length != 4) return;
@@ -403,18 +449,19 @@ _ScoredQuad? _bestContourQuad(
           Offset(approx[k].x.toDouble(), approx[k].y.toDouble()),
       ];
       final quad = sortCorners(pts);
-      final totalScore = _scoreCandidateWithGradient(
+      final candidate = _scoreCandidate(
         quad,
         w,
         h,
         gradData,
+        grayBytes,
+        bgrBytes,
         gradW,
         gradH,
         hullArea: hullArea,
       );
-      if (totalScore != null && totalScore > bestScore) {
-        bestScore = totalScore;
-        bestQuad = quad;
+      if (candidate != null) {
+        out.add(candidate);
       }
     }
 
@@ -441,8 +488,6 @@ _ScoredQuad? _bestContourQuad(
           }
         }
 
-        // Always evaluate OpenCV's boundary-preserving 4-vertex polygon fit so
-        // slightly rounded, shadowed, or chamfered corners don't get truncated.
         cv.VecPoint? poly4;
         try {
           poly4 = cv.approxPolyN(
@@ -462,20 +507,19 @@ _ScoredQuad? _bestContourQuad(
         hullMat?.dispose();
       }
     }
-
-    if (bestQuad == null || bestScore < 0) return null;
-    return _ScoredQuad(bestQuad!, bestScore);
   } finally {
     hierarchy.dispose();
     contours.dispose();
   }
 }
 
-double? _scoreCandidateWithGradient(
+_CandidateQuad? _scoreCandidate(
   Quad quad,
   double w,
   double h,
   Uint8List gradData,
+  Uint8List grayBytes,
+  Uint8List? bgrBytes,
   int gradW,
   int gradH, {
   double? hullArea,
@@ -484,9 +528,10 @@ double? _scoreCandidateWithGradient(
   final geoScore = scoreQuad(quad, w, h);
   if (geoScore < 0) return null;
 
+  final area = quad.area;
   var solidityScore = 1.0;
   if (hullArea != null) {
-    final areaRatioToHull = quad.area / hullArea;
+    final areaRatioToHull = area / hullArea;
     if (areaRatioToHull < 0.72 || areaRatioToHull > 1.30) return null;
     solidityScore = (1.0 - (1.0 - areaRatioToHull).abs()).clamp(0.0, 1.0);
   }
@@ -500,9 +545,271 @@ double? _scoreCandidateWithGradient(
     return null;
   }
 
-  return 0.45 * geoScore +
-      0.40 * edgeMetrics.interiorSupport +
-      0.15 * solidityScore;
+  // Reject hollow boxes/tables drawn on paper (where inside & outside share the
+  // same paper tone and have negligible region contrast).
+  final regionMetrics =
+      _computeRegionContrast(quad, grayBytes, bgrBytes, gradW, gradH);
+  if (regionMetrics.meanContrast < 0.30 ||
+      regionMetrics.contrastedInteriorEdges < 2) {
+    return null;
+  }
+
+  final score = 0.35 * geoScore +
+      0.25 * edgeMetrics.interiorSupport +
+      0.30 * regionMetrics.meanContrast +
+      0.10 * solidityScore;
+
+  return _CandidateQuad(
+    quad: quad,
+    score: score,
+    area: area,
+    regionContrast: regionMetrics.meanContrast,
+  );
+}
+
+/// Suppresses inner rectangles (e.g. solid figures/boxes drawn inside a notebook)
+/// whenever a substantially larger valid document quad encloses them.
+Quad? _selectBestOuterQuad(
+  List<_CandidateQuad> candidates,
+  double w,
+  double h,
+) {
+  if (candidates.isEmpty) return null;
+  final marginPx = 0.02 * math.max(w, h);
+
+  _CandidateQuad? best;
+  for (var i = 0; i < candidates.length; i++) {
+    final inner = candidates[i];
+    var enclosed = false;
+
+    for (var j = 0; j < candidates.length; j++) {
+      if (i == j) continue;
+      final outer = candidates[j];
+      if (outer.area < 1.30 * inner.area || outer.regionContrast < 0.40) {
+        continue;
+      }
+      if (_isQuadEnclosedBy(inner.quad, outer.quad, marginPx: marginPx)) {
+        enclosed = true;
+        break;
+      }
+    }
+
+    if (enclosed) continue;
+    if (best == null || inner.score > best.score) {
+      best = inner;
+    }
+  }
+
+  if (best != null) return best.quad;
+
+  // Fallback to highest score if mutual containment edge case occurs.
+  var fallback = candidates.first;
+  for (var i = 1; i < candidates.length; i++) {
+    if (candidates[i].score > fallback.score) {
+      fallback = candidates[i];
+    }
+  }
+  return fallback.quad;
+}
+
+bool _isQuadEnclosedBy(Quad inner, Quad outer, {required double marginPx}) {
+  final iPts = inner.points;
+  final center = Offset(
+    (iPts[0].dx + iPts[1].dx + iPts[2].dx + iPts[3].dx) * 0.25,
+    (iPts[0].dy + iPts[1].dy + iPts[2].dy + iPts[3].dy) * 0.25,
+  );
+  if (!_isPointInQuad(center, outer, marginPx: marginPx)) {
+    return false;
+  }
+  var cornersInside = 0;
+  for (final pt in iPts) {
+    if (_isPointInQuad(pt, outer, marginPx: marginPx)) {
+      cornersInside++;
+    }
+  }
+  return cornersInside >= 3;
+}
+
+bool _isPointInQuad(Offset p, Quad q, {required double marginPx}) {
+  final pts = q.points;
+  final cx = (pts[0].dx + pts[1].dx + pts[2].dx + pts[3].dx) * 0.25;
+  final cy = (pts[0].dy + pts[1].dy + pts[2].dy + pts[3].dy) * 0.25;
+
+  for (var e = 0; e < 4; e++) {
+    final a = pts[e];
+    final b = pts[(e + 1) % 4];
+    final dx = b.dx - a.dx;
+    final dy = b.dy - a.dy;
+    final len = math.sqrt(dx * dx + dy * dy);
+    if (len < 1e-6) return false;
+
+    var nx = -dy / len;
+    var ny = dx / len;
+    final midX = (a.dx + b.dx) * 0.5;
+    final midY = (a.dy + b.dy) * 0.5;
+    if (nx * (cx - midX) + ny * (cy - midY) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+
+    final signedDist = (p.dx - a.dx) * nx + (p.dy - a.dy) * ny;
+    if (signedDist < -marginPx) return false;
+  }
+  return true;
+}
+
+({
+  double meanContrast,
+  int contrastedInteriorEdges,
+}) _computeRegionContrast(
+  Quad quad,
+  Uint8List grayBytes,
+  Uint8List? bgrBytes,
+  int w,
+  int h,
+) {
+  if (grayBytes.length < w * h || w <= 8 || h <= 8) {
+    return (meanContrast: 0.0, contrastedInteriorEdges: 0);
+  }
+
+  const samplesPerEdge = 16;
+  const diffThreshold = 14;
+  final pts = quad.points;
+  final cx = (pts[0].dx + pts[1].dx + pts[2].dx + pts[3].dx) * 0.25;
+  final cy = (pts[0].dy + pts[1].dy + pts[2].dy + pts[3].dy) * 0.25;
+  final minDim = math.min(w, h);
+  final offsets = minDim < 80 ? const [3.0, 5.0, 7.0] : const [5.0, 9.0, 13.0];
+
+  final hasBgr = bgrBytes != null && bgrBytes.length >= w * h * 3;
+  var totalInteriorSamples = 0;
+  var totalHits = 0;
+  var contrastedEdges = 0;
+
+  for (var e = 0; e < 4; e++) {
+    final a = pts[e];
+    final b = pts[(e + 1) % 4];
+    final dx = b.dx - a.dx;
+    final dy = b.dy - a.dy;
+    final len = math.sqrt(dx * dx + dy * dy);
+    if (len < 4.0) continue;
+
+    var nx = -dy / len;
+    var ny = dx / len;
+    final midX = (a.dx + b.dx) * 0.5;
+    final midY = (a.dy + b.dy) * 0.5;
+    if (nx * (cx - midX) + ny * (cy - midY) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+
+    var edgeInterior = 0;
+    var edgeHits = 0;
+
+    for (var s = 1; s <= samplesPerEdge; s++) {
+      final t = s / (samplesPerEdge + 1);
+      final px = a.dx + dx * t;
+      final py = a.dy + dy * t;
+      final rx = px.round();
+      final ry = py.round();
+
+      if (rx <= 2 || rx >= w - 3 || ry <= 2 || ry >= h - 3) {
+        continue;
+      }
+
+      edgeInterior++;
+      totalInteriorSamples++;
+
+      final ix0 = (px + offsets[0] * nx).round().clamp(0, w - 1);
+      final iy0 = (py + offsets[0] * ny).round().clamp(0, h - 1);
+      final ix1 = (px + offsets[1] * nx).round().clamp(0, w - 1);
+      final iy1 = (py + offsets[1] * ny).round().clamp(0, h - 1);
+      final ix2 = (px + offsets[2] * nx).round().clamp(0, w - 1);
+      final iy2 = (py + offsets[2] * ny).round().clamp(0, h - 1);
+
+      final ox0 = (px - offsets[0] * nx).round().clamp(0, w - 1);
+      final oy0 = (py - offsets[0] * ny).round().clamp(0, h - 1);
+      final ox1 = (px - offsets[1] * nx).round().clamp(0, w - 1);
+      final oy1 = (py - offsets[1] * ny).round().clamp(0, h - 1);
+      final ox2 = (px - offsets[2] * nx).round().clamp(0, w - 1);
+      final oy2 = (py - offsets[2] * ny).round().clamp(0, h - 1);
+
+      final int diff;
+      if (hasBgr) {
+        final iIdx0 = (iy0 * w + ix0) * 3;
+        final iIdx1 = (iy1 * w + ix1) * 3;
+        final iIdx2 = (iy2 * w + ix2) * 3;
+        final oIdx0 = (oy0 * w + ox0) * 3;
+        final oIdx1 = (oy1 * w + ox1) * 3;
+        final oIdx2 = (oy2 * w + ox2) * 3;
+
+        final db = (_median3(bgrBytes[iIdx0], bgrBytes[iIdx1], bgrBytes[iIdx2]) -
+                _median3(bgrBytes[oIdx0], bgrBytes[oIdx1], bgrBytes[oIdx2]))
+            .abs();
+        final dg = (_median3(
+                  bgrBytes[iIdx0 + 1],
+                  bgrBytes[iIdx1 + 1],
+                  bgrBytes[iIdx2 + 1],
+                ) -
+                _median3(
+                  bgrBytes[oIdx0 + 1],
+                  bgrBytes[oIdx1 + 1],
+                  bgrBytes[oIdx2 + 1],
+                ))
+            .abs();
+        final dr = (_median3(
+                  bgrBytes[iIdx0 + 2],
+                  bgrBytes[iIdx1 + 2],
+                  bgrBytes[iIdx2 + 2],
+                ) -
+                _median3(
+                  bgrBytes[oIdx0 + 2],
+                  bgrBytes[oIdx1 + 2],
+                  bgrBytes[oIdx2 + 2],
+                ))
+            .abs();
+        diff = math.max(db, math.max(dg, dr));
+      } else {
+        final inMed = _median3(
+          grayBytes[iy0 * w + ix0],
+          grayBytes[iy1 * w + ix1],
+          grayBytes[iy2 * w + ix2],
+        );
+        final outMed = _median3(
+          grayBytes[oy0 * w + ox0],
+          grayBytes[oy1 * w + ox1],
+          grayBytes[oy2 * w + ox2],
+        );
+        diff = (inMed - outMed).abs();
+      }
+
+      if (diff >= diffThreshold) {
+        edgeHits++;
+        totalHits++;
+      }
+    }
+
+    if (edgeInterior >= samplesPerEdge ~/ 3 &&
+        edgeHits / edgeInterior >= 0.35) {
+      contrastedEdges++;
+    }
+  }
+
+  return (
+    meanContrast: totalInteriorSamples > 0
+        ? totalHits / totalInteriorSamples
+        : 0.0,
+    contrastedInteriorEdges: contrastedEdges,
+  );
+}
+
+int _median3(int a, int b, int c) {
+  if (a <= b) {
+    if (b <= c) return b;
+    return a <= c ? c : a;
+  } else {
+    if (a <= c) return a;
+    return b <= c ? c : b;
+  }
 }
 
 ({
@@ -596,11 +903,13 @@ double? _scoreCandidateWithGradient(
   );
 }
 
-_ScoredQuad? _houghFallbackQuad(
+_CandidateQuad? _houghFallbackQuad(
   cv.Mat edges,
   int w,
   int h,
   Uint8List gradData,
+  Uint8List grayBytes,
+  Uint8List? bgrBytes,
 ) {
   final minDim = math.min(w, h).toDouble();
   final lines = cv.HoughLinesP(
@@ -662,8 +971,7 @@ _ScoredQuad? _houghFallbackQuad(
     final lefts = leftSegs.take(3).toList(growable: false);
     final rights = rightSegs.take(3).toList(growable: false);
 
-    Quad? bestQuad;
-    var bestScore = -1.0;
+    _CandidateQuad? best;
 
     for (final top in tops) {
       for (final bottom in bottoms) {
@@ -680,26 +988,27 @@ _ScoredQuad? _houghFallbackQuad(
             if (!_inBounds(pTR, w, h) || !_inBounds(pBR, w, h)) continue;
 
             final quad = sortCorners([pTL, pTR, pBR, pBL]);
-            final score = _scoreCandidateWithGradient(
+            final candidate = _scoreCandidate(
               quad,
               w.toDouble(),
               h.toDouble(),
               gradData,
+              grayBytes,
+              bgrBytes,
               w,
               h,
               minEdgeSupport: 0.40,
             );
-            if (score != null && score > bestScore) {
-              bestScore = score;
-              bestQuad = quad;
+            if (candidate != null &&
+                (best == null || candidate.score > best.score)) {
+              best = candidate;
             }
           }
         }
       }
     }
 
-    if (bestQuad == null || bestScore < 0) return null;
-    return _ScoredQuad(bestQuad, bestScore);
+    return best;
   } finally {
     lines.dispose();
   }

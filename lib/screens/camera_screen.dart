@@ -187,7 +187,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       }
       _controller = controller;
       _tracker.reset();
-      await _startStream(controller);
+      if (context.read<SettingsProvider>().autoCapture) {
+        await _startStream(controller);
+      }
       if (mounted) setState(() => _initializing = false);
     } catch (e) {
       if (!mounted) return;
@@ -201,6 +203,24 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   Future<void> _startStream(CameraController controller) async {
     if (controller.value.isStreamingImages) return;
     await controller.startImageStream(_onCameraFrame);
+  }
+
+  Future<void> _syncLiveStream(bool enabled) async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    try {
+      _tracker.reset();
+      if (enabled) {
+        if (!_capturing) {
+          await _startStream(controller);
+        }
+      } else if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      debugPrint('Camera stream toggle error: $e');
+    }
   }
 
   void _onCameraFrame(CameraImage image) {
@@ -311,7 +331,8 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     }
 
     final captureMode = _mode;
-    final liveQuad = _tracker.current;
+    final liveAutoDetect = context.read<SettingsProvider>().autoCapture;
+    final liveQuad = liveAutoDetect ? _tracker.current : null;
     setState(() => _capturing = true);
     final engine = context.read<ScannerEngine>();
 
@@ -336,7 +357,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       if (mounted) {
         setState(() => _capturing = false);
         final active = _controller;
-        if (active != null && active.value.isInitialized) {
+        if (active != null &&
+            active.value.isInitialized &&
+            context.read<SettingsProvider>().autoCapture) {
           _tracker.reset();
           unawaited(_startStream(active).catchError((_) {}));
         }
@@ -367,7 +390,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       if (mounted) {
         setState(() => _capturing = false);
         final active = _controller;
-        if (active != null && active.value.isInitialized) {
+        if (active != null &&
+            active.value.isInitialized &&
+            context.read<SettingsProvider>().autoCapture) {
           unawaited(_startStream(active).catchError((_) {}));
         }
       }
@@ -422,10 +447,18 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
               child: Container(
                 color: Colors.black,
                 alignment: Alignment.center,
-                child: _buildViewfinder(colors, session),
+                child: _buildViewfinder(
+                  colors,
+                  session,
+                  liveAutoDetect: settings.autoCapture,
+                ),
               ),
             ),
-            _buildBottomDock(colors, session),
+            _buildBottomDock(
+              colors,
+              session,
+              liveAutoDetect: settings.autoCapture,
+            ),
           ],
         ),
       ),
@@ -460,25 +493,20 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
             ),
             onPressed: _cycleFlash,
           ),
-          InkWell(
-            onTap: () => unawaited(settings.setAutoCapture(!settings.autoCapture)),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: settings.autoCapture ? colors.primary : Colors.white12,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(
-                  color: settings.autoCapture ? colors.primary : Colors.white24,
-                ),
-              ),
-              child: Text(
-                settings.autoCapture ? 'Auto' : 'Manual',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: Colors.white70, width: 1.4),
+            ),
+            child: const Text(
+              'HD',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
               ),
             ),
           ),
@@ -487,7 +515,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
             tooltip: 'Camera options',
             onSelected: (value) {
               if (value == 'toggle_auto') {
-                unawaited(settings.setAutoCapture(!settings.autoCapture));
+                final next = !settings.autoCapture;
+                unawaited(settings.setAutoCapture(next));
+                unawaited(_syncLiveStream(next));
                 return;
               }
               for (final f in FilterType.values) {
@@ -501,7 +531,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
               CheckedPopupMenuItem<String>(
                 value: 'toggle_auto',
                 checked: settings.autoCapture,
-                child: const Text('Auto-capture when steady'),
+                child: const Text('Live auto-detect & capture'),
               ),
               const PopupMenuDivider(),
               for (final f in FilterType.values)
@@ -517,7 +547,11 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     );
   }
 
-  Widget _buildViewfinder(AppColors colors, ScanSessionProvider session) {
+  Widget _buildViewfinder(
+    AppColors colors,
+    ScanSessionProvider session, {
+    required bool liveAutoDetect,
+  }) {
     if (_initializing) {
       return const Center(
         child: CircularProgressIndicator(color: Colors.white),
@@ -590,12 +624,13 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
             child: Stack(
               fit: StackFit.expand,
               children: [
-                QuadOverlay(
-                  quad: _tracker.current,
-                  previewPortraitSize: portraitSize,
-                  previewFit: BoxFit.contain,
-                  stabilityProgress: _tracker.stabilityProgress,
-                ),
+                if (liveAutoDetect)
+                  QuadOverlay(
+                    quad: _tracker.current,
+                    previewPortraitSize: portraitSize,
+                    previewFit: BoxFit.contain,
+                    stabilityProgress: _tracker.stabilityProgress,
+                  ),
                 if (_mode == CameraScanMode.batch && batchCount > 0)
                   Positioned(
                     top: AppSpacing.md,
@@ -660,8 +695,42 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                 if (_capturing)
                   Container(
                     color: Colors.black38,
-                    child: const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.md,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          border: Border.all(color: Colors.white24),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Text(
+                              _mode == CameraScanMode.batch
+                                  ? 'Capturing page...'
+                                  : 'Analyzing edges...',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -672,7 +741,11 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     );
   }
 
-  Widget _buildBottomDock(AppColors colors, ScanSessionProvider session) {
+  Widget _buildBottomDock(
+    AppColors colors,
+    ScanSessionProvider session, {
+    required bool liveAutoDetect,
+  }) {
     final staged = session.stagedThumbnails;
     final hasToolsAction = widget.onOpenTools != null;
 
@@ -728,7 +801,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                 ),
               ),
               _ShutterButton(
-                progress: _tracker.stabilityProgress,
+                progress: liveAutoDetect ? _tracker.stabilityProgress : 0.0,
                 primary: colors.primary,
                 sunny: colors.sunny,
                 onTap: _capturePhoto,

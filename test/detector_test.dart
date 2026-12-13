@@ -31,6 +31,28 @@ void _drawQuadDocument(
   }
 }
 
+void _drawHollowBox(
+  cv.Mat canvas,
+  int x,
+  int y,
+  int width,
+  int height,
+  cv.Scalar strokeColor, {
+  int stroke = 4,
+}) {
+  final rois = [
+    cv.Rect(x, y, width, stroke),
+    cv.Rect(x, y + height - stroke, width, stroke),
+    cv.Rect(x, y, stroke, height),
+    cv.Rect(x + width - stroke, y, stroke, height),
+  ];
+  for (final r in rois) {
+    final strip = cv.Mat.fromMat(canvas, roi: r);
+    strip.setTo(strokeColor);
+    strip.dispose();
+  }
+}
+
 void main() {
   group('detectQuadInMat synthetic scenes', () {
     test('detects white perspective quad on dark textured noisy background', () {
@@ -287,6 +309,71 @@ void main() {
         );
       } finally {
         await engine.dispose();
+      }
+    });
+
+    test('prefers outer notebook page over drawn hollow box inside', () {
+      const w = 640;
+      const h = 480;
+      final diag = math.sqrt(w * w + h * h);
+
+      final img = cv.Mat.create(rows: h, cols: w, r: 148, g: 138, b: 124);
+      const outerTruth = Quad(
+        tl: Offset(95, 50),
+        tr: Offset(535, 62),
+        br: Offset(550, 430),
+        bl: Offset(80, 415),
+      );
+      _drawQuadDocument(img, outerTruth, cv.Scalar(244, 244, 240, 255));
+      _drawHollowBox(img, 200, 140, 240, 190, cv.Scalar(24, 24, 28, 255));
+
+      try {
+        final detected = detectQuadInMat(img);
+        expect(detected, isNotNull);
+        final detPx = detected!.toPixels(w.toDouble(), h.toDouble());
+        expect(detPx.maxCornerDistance(outerTruth), lessThanOrEqualTo(0.03 * diag));
+      } finally {
+        img.dispose();
+      }
+    });
+
+    test('prefers outer notebook page over solid dark filled diagram box inside', () {
+      const w = 640;
+      const h = 480;
+      final diag = math.sqrt(w * w + h * h);
+
+      final img = cv.Mat.create(rows: h, cols: w, r: 148, g: 138, b: 124);
+      const outerTruth = Quad(
+        tl: Offset(95, 50),
+        tr: Offset(535, 62),
+        br: Offset(550, 430),
+        bl: Offset(80, 415),
+      );
+      _drawQuadDocument(img, outerTruth, cv.Scalar(244, 244, 240, 255));
+      final innerBox = cv.Mat.fromMat(img, roi: cv.Rect(210, 145, 220, 175));
+      innerBox.setTo(cv.Scalar(28, 30, 34, 255));
+      innerBox.dispose();
+
+      try {
+        final detected = detectQuadInMat(img);
+        expect(detected, isNotNull);
+        final detPx = detected!.toPixels(w.toDouble(), h.toDouble());
+        expect(detPx.maxCornerDistance(outerTruth), lessThanOrEqualTo(0.03 * diag));
+      } finally {
+        img.dispose();
+      }
+    });
+
+    test('returns null on close-up white page containing only a drawn hollow rectangle', () {
+      const w = 640;
+      const h = 480;
+      final page = cv.Mat.create(rows: h, cols: w, r: 244, g: 244, b: 242);
+      _drawHollowBox(page, 150, 100, 340, 280, cv.Scalar(22, 22, 24, 255));
+
+      try {
+        expect(detectQuadInMat(page), isNull);
+      } finally {
+        page.dispose();
       }
     });
   });

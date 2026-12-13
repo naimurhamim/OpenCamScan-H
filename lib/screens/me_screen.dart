@@ -136,13 +136,13 @@ class MeScreen extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Auto-capture when steady',
+                  'Live auto-detect & capture',
                   style: textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 subtitle: Text(
-                  'Automatically snaps photo once corners stay still.',
+                  'Off by default — capture first, then edit edges like CamScanner.',
                   style: textTheme.bodySmall,
                 ),
                 value: settings.autoCapture,
