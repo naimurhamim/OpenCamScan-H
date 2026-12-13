@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -30,10 +31,24 @@ class AppUpdateInfo {
 class UpdateService {
   static const String repoOwner = 'naimurhamim';
   static const String repoName = 'OpenCamScan-H';
+  static const String repoUrl = 'https://github.com/$repoOwner/$repoName';
   static const String releasesUrl =
       'https://github.com/$repoOwner/$repoName/releases';
   static const String latestApiUrl =
       'https://api.github.com/repos/$repoOwner/$repoName/releases/latest';
+  static const MethodChannel _nativeChannel =
+      MethodChannel('com.h.opencamscan/native_import');
+
+  /// Queries Android `Build.SUPPORTED_ABIS` so split APK releases pick the device's native ABI first.
+  static Future<List<String>> getSupportedAbis() async {
+    try {
+      final abis = await _nativeChannel.invokeListMethod<String>(
+        'getSupportedAbis',
+      );
+      if (abis != null) return abis;
+    } catch (_) {}
+    return const [];
+  }
 
   /// Parses a GitHub Releases payload and returns [AppUpdateInfo] only if
   /// the tagged version is newer than [currentVersion].
@@ -41,6 +56,7 @@ class UpdateService {
   static AppUpdateInfo? parseReleasePayload(
     String body, {
     required String currentVersion,
+    List<String>? supportedAbis,
   }) {
     final data = jsonDecode(body) as Map<String, dynamic>;
     final rawTag = (data['tag_name'] ?? '0.0.0').toString();
@@ -57,7 +73,11 @@ class UpdateService {
 
     final assets = data['assets'];
     final downloadUrl = assets is List
-        ? selectPreferredApkUrl(assets, fallbackUrl: releasePageUrl)
+        ? selectPreferredApkUrl(
+            assets,
+            fallbackUrl: releasePageUrl,
+            supportedAbis: supportedAbis,
+          )
         : releasePageUrl;
 
     return AppUpdateInfo(
@@ -69,11 +89,14 @@ class UpdateService {
     );
   }
 
-  /// Selects the safest default APK URL across multi-ABI release assets.
+  /// Selects the best APK URL across split/universal release assets, preferring
+  /// the device's primary supported ABI when available.
   static String selectPreferredApkUrl(
     List<dynamic> assets, {
     required String fallbackUrl,
+    List<String>? supportedAbis,
   }) {
+    final apkEntries = <({String url, String combined})>[];
     String? universalUrl;
     String? arm64Url;
     String? firstApkUrl;
@@ -88,11 +111,24 @@ class UpdateService {
       if (!isApk) continue;
 
       final combined = '$name $url'.toLowerCase();
+      apkEntries.add((url: url, combined: combined));
       firstApkUrl ??= url;
       if (combined.contains('universal')) {
         universalUrl ??= url;
       } else if (combined.contains('arm64-v8a') || combined.contains('arm64')) {
         arm64Url ??= url;
+      }
+    }
+
+    if (supportedAbis != null && supportedAbis.isNotEmpty) {
+      for (final rawAbi in supportedAbis) {
+        final abi = rawAbi.trim().toLowerCase();
+        if (abi.isEmpty) continue;
+        for (final entry in apkEntries) {
+          if (entry.combined.contains(abi)) {
+            return entry.url;
+          }
+        }
       }
     }
 
@@ -118,9 +154,11 @@ class UpdateService {
           .timeout(const Duration(seconds: 12));
 
       if (response.statusCode != 200) return null;
+      final abis = await getSupportedAbis();
       return parseReleasePayload(
         response.body,
         currentVersion: currentVersion,
+        supportedAbis: abis,
       );
     } catch (_) {
       return null;
@@ -193,7 +231,7 @@ class UpdateService {
               }
             },
             icon: const Icon(Icons.download_rounded, size: 18),
-            label: const Text('Download'),
+            label: const Text('Update Now'),
           ),
         ],
       ),
@@ -239,7 +277,7 @@ class UpdateService {
     } catch (_) {
       // Fallback when platform channel is unavailable (e.g., widget tests).
     }
-    return '1.0.0';
+    return '1.0.1';
   }
 
   static Future<void> checkForUpdate(
@@ -284,6 +322,10 @@ class UpdateService {
           )
           .timeout(const Duration(seconds: 15));
 
+      final abis = response.statusCode == 200
+          ? await getSupportedAbis()
+          : const <String>[];
+
       if (!context.mounted) return;
       Navigator.of(context, rootNavigator: true).pop();
 
@@ -291,6 +333,7 @@ class UpdateService {
         final info = parseReleasePayload(
           response.body,
           currentVersion: currentVersion,
+          supportedAbis: abis,
         );
 
         if (info != null) {

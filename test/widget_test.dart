@@ -260,6 +260,15 @@ void main() {
       ),
     );
 
+    // Hidden update check automatically prompts dialog with description + Update Now / Later.
+    expect(find.text('Update Available'), findsOneWidget);
+    expect(find.text('Auto-edge fix'), findsOneWidget);
+    expect(find.text('Update Now'), findsOneWidget);
+    expect(find.text('Later'), findsOneWidget);
+
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Update v1.4.0 available'), findsOneWidget);
     expect(find.text('View'), findsOneWidget);
 
@@ -270,7 +279,7 @@ void main() {
     expect(find.text('Google Drive Backup'), findsOneWidget);
     expect(find.text('Coming Soon'), findsOneWidget);
 
-    // MeScreen uses ListView; scroll down until Check for Updates is visible.
+    // MeScreen uses ListView; scroll down until Check for Updates and Star card are visible.
     final updateTile = find.text('Check for Updates');
     final meScrollable = find.descendant(
       of: find.byType(IndexedStack),
@@ -286,6 +295,16 @@ void main() {
     expect(updateTile, findsOneWidget);
     expect(find.text('New version v1.4.0 available'), findsOneWidget);
     expect(find.text('New'), findsOneWidget);
+
+    final starCard = find.text('Star OpenCamScan-H on GitHub');
+    await tester.scrollUntilVisible(
+      starCard,
+      200.0,
+      scrollable: meScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(starCard, findsOneWidget);
+    expect(find.text('github.com/naimurhamim/OpenCamScan-H'), findsOneWidget);
   });
 }
 

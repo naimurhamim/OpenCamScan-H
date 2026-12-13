@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/filter_type.dart';
 import '../models/pdf_options.dart';
@@ -412,8 +413,101 @@ class MeScreen extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        const _SectionLabel('Support & Community'),
+        const SizedBox(height: AppSpacing.sm),
+        GlassContainer(
+          elevated: true,
+          borderColor: colors.sunny.withValues(alpha: 0.45),
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          onTap: () => unawaited(_openGitHubRepo()),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.sunny.withValues(alpha: 0.16),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.star_rounded,
+                  color: colors.sunny,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Star OpenCamScan-H on GitHub',
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Enjoying this free, ad-free scanner? Support us by giving a Star on GitHub.',
+                      style: textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'github.com/naimurhamim/OpenCamScan-H',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.star_rounded,
+                      size: 14,
+                      color: colors.onPrimary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Star',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colors.onPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
+  }
+
+  Future<void> _openGitHubRepo() async {
+    final uri = Uri.tryParse(UpdateService.repoUrl);
+    if (uri == null) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
   }
 }
 

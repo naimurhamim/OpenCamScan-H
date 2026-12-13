@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [1.0.1] - 2026-12-13
+
+### Added
+- **Automatic Hidden Update Prompt:** Silently checks GitHub Releases on app launch and automatically opens the Update dialog showing release notes with **Update Now** and **Later** actions.
+- **ABI-Matched Split APK Downloads:** Automatically selects the matching Android architecture APK (`arm64-v8a`, `armeabi-v7a`, or `x86_64`) during in-app updates.
+- **Star on GitHub Support Card:** Added a repository link and Star prompt at the bottom of **Me** settings.
+- **Permanent Release Signing:** Signed release APKs with a permanent release key so future updates install cleanly without losing saved documents.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

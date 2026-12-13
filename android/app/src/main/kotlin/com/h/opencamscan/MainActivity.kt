@@ -116,6 +116,10 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "getSupportedAbis" -> {
+                    result.success(Build.SUPPORTED_ABIS.toList())
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -147,6 +151,10 @@ class MainActivity : FlutterActivity() {
                         threshold = threshold,
                         result = result
                     )
+                }
+
+                "getSupportedAbis" -> {
+                    result.success(Build.SUPPORTED_ABIS.toList())
                 }
 
                 else -> result.notImplemented()

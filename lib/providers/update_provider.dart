@@ -5,24 +5,29 @@ import 'package:http/http.dart' as http;
 
 import '../services/update_service.dart';
 
-/// Coordinates silent GitHub Releases update checks, top banner state, and installed version info.
+/// Coordinates silent GitHub Releases update checks, auto-prompt state,
+/// top banner state, and installed version info.
 class UpdateProvider extends ChangeNotifier {
   UpdateProvider({
     http.Client? httpClient,
     String? currentVersionOverride,
     bool autoCheckOnStart = true,
+    bool autoPromptDialog = true,
   })  : _httpClient = httpClient,
         _currentVersionOverride = currentVersionOverride,
-        _currentVersion = currentVersionOverride ?? '1.0.0' {
+        _autoPromptDialog = autoPromptDialog,
+        _currentVersion = currentVersionOverride ?? '1.0.1' {
     unawaited(_init(autoCheckOnStart: autoCheckOnStart));
   }
 
   final http.Client? _httpClient;
   final String? _currentVersionOverride;
+  final bool _autoPromptDialog;
 
   String _currentVersion;
   AppUpdateInfo? _availableUpdate;
   bool _showTopBanner = false;
+  String? _promptedVersion;
   bool _checking = false;
   bool _hasChecked = false;
   bool _disposed = false;
@@ -32,6 +37,10 @@ class UpdateProvider extends ChangeNotifier {
   bool get hasUpdate => _availableUpdate != null;
   bool get showTopBanner => _showTopBanner && _availableUpdate != null;
   bool get isChecking => _checking;
+  bool get shouldPromptUpdateDialog =>
+      _autoPromptDialog &&
+      _availableUpdate != null &&
+      _promptedVersion != _availableUpdate!.latestVersion;
 
   void _safeNotify() {
     if (!_disposed) {
@@ -84,7 +93,12 @@ class UpdateProvider extends ChangeNotifier {
   void recordFoundUpdate(AppUpdateInfo info) {
     _availableUpdate = info;
     _showTopBanner = true;
+    _promptedVersion = info.latestVersion;
     _safeNotify();
+  }
+
+  void markUpdateDialogPrompted() {
+    _promptedVersion = _availableUpdate?.latestVersion;
   }
 
   void dismissTopBanner() {
@@ -97,6 +111,7 @@ class UpdateProvider extends ChangeNotifier {
     if (_availableUpdate == null && !_showTopBanner) return;
     _availableUpdate = null;
     _showTopBanner = false;
+    _promptedVersion = null;
     _safeNotify();
   }
 

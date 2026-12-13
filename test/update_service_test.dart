@@ -55,6 +55,49 @@ void main() {
         fallback,
       );
     });
+
+    test('prefers device ABI asset when supportedAbis is provided', () {
+      const fallback = 'https://github.com/naimurhamim/OpenCamScan-H/releases';
+      final splitAssets = [
+        {
+          'name': 'OpenCamScan-H-v1.0.1-arm64-v8a.apk',
+          'browser_download_url': 'https://example.com/arm64.apk',
+        },
+        {
+          'name': 'OpenCamScan-H-v1.0.1-armeabi-v7a.apk',
+          'browser_download_url': 'https://example.com/v7a.apk',
+        },
+        {
+          'name': 'OpenCamScan-H-v1.0.1-x86_64.apk',
+          'browser_download_url': 'https://example.com/x86_64.apk',
+        },
+      ];
+
+      expect(
+        UpdateService.selectPreferredApkUrl(
+          splitAssets,
+          fallbackUrl: fallback,
+          supportedAbis: const ['armeabi-v7a', 'armeabi'],
+        ),
+        'https://example.com/v7a.apk',
+      );
+      expect(
+        UpdateService.selectPreferredApkUrl(
+          splitAssets,
+          fallbackUrl: fallback,
+          supportedAbis: const ['x86_64'],
+        ),
+        'https://example.com/x86_64.apk',
+      );
+      expect(
+        UpdateService.selectPreferredApkUrl(
+          splitAssets,
+          fallbackUrl: fallback,
+          supportedAbis: const ['arm64-v8a'],
+        ),
+        'https://example.com/arm64.apk',
+      );
+    });
   });
 
   group('UpdateService payload parsing & fetch', () {
@@ -151,7 +194,11 @@ void main() {
       await provider.checkSilently();
       expect(provider.hasUpdate, isTrue);
       expect(provider.showTopBanner, isTrue);
+      expect(provider.shouldPromptUpdateDialog, isTrue);
       expect(provider.availableUpdate!.latestVersion, '2.0.0');
+
+      provider.markUpdateDialogPrompted();
+      expect(provider.shouldPromptUpdateDialog, isFalse);
 
       provider.dismissTopBanner();
       expect(provider.showTopBanner, isFalse);
@@ -160,6 +207,7 @@ void main() {
       provider.markUpToDate();
       expect(provider.hasUpdate, isFalse);
       expect(provider.showTopBanner, isFalse);
+      expect(provider.shouldPromptUpdateDialog, isFalse);
       provider.dispose();
     });
   });

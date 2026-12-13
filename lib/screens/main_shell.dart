@@ -28,19 +28,57 @@ class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
   String? _activeFilesFolderId;
   bool _importingShares = false;
+  bool _showingUpdateDialog = false;
+  UpdateProvider? _updateProvider;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_initShareReceiver());
+      _maybePromptAutoUpdate();
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final provider = context.read<UpdateProvider>();
+    if (!identical(_updateProvider, provider)) {
+      _updateProvider?.removeListener(_onUpdateStateChanged);
+      _updateProvider = provider;
+      _updateProvider?.addListener(_onUpdateStateChanged);
+      _maybePromptAutoUpdate();
+    }
+  }
+
+  @override
   void dispose() {
+    _updateProvider?.removeListener(_onUpdateStateChanged);
     CamScannerImportService.clearShareListener();
     super.dispose();
+  }
+
+  void _onUpdateStateChanged() {
+    _maybePromptAutoUpdate();
+  }
+
+  void _maybePromptAutoUpdate() {
+    final provider = _updateProvider;
+    if (!mounted || provider == null || _showingUpdateDialog) return;
+    final info = provider.availableUpdate;
+    if (!provider.shouldPromptUpdateDialog || info == null) return;
+
+    provider.markUpdateDialogPrompted();
+    _showingUpdateDialog = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (!mounted) return;
+        await UpdateService.showUpdateAvailableDialog(context, info);
+      } finally {
+        _showingUpdateDialog = false;
+      }
+    });
   }
 
   Future<void> _initShareReceiver() async {
