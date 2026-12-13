@@ -4,20 +4,31 @@ import 'package:provider/provider.dart';
 import 'providers/documents_provider.dart';
 import 'providers/scan_session_provider.dart';
 import 'providers/settings_provider.dart';
+import 'scanner/opencv_engine.dart';
+import 'scanner/scanner_engine.dart';
 import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
 /// Root OpenCamScan-H application wiring providers, frosted glass themes, and splash gate.
 class OpenCamScanApp extends StatelessWidget {
-  const OpenCamScanApp({super.key, this.skipSplash = false});
+  const OpenCamScanApp({
+    super.key,
+    this.skipSplash = false,
+    this.scannerEngine,
+  });
 
   final bool skipSplash;
+  final ScannerEngine? scannerEngine;
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<ScannerEngine>(
+          create: (_) => scannerEngine ?? OpenCvDartEngine(),
+          dispose: (_, engine) => engine.dispose(),
+        ),
         ChangeNotifierProvider<SettingsProvider>(
           create: (_) => SettingsProvider()..load(),
         ),

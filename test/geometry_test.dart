@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opencamscan/scanner/geometry.dart';
+import 'package:opencamscan/scanner/quad_tracker.dart';
 
 void main() {
   group('sortCorners', () {
@@ -170,6 +172,81 @@ void main() {
         bl: Offset(5, 950),
       );
       expect(scoreQuad(fourBorderLarge, 1000, 1000), lessThan(0));
+    });
+  });
+
+  group('QuadTracker & sensor mapping', () {
+    test('smooths EMA, rejects outlier jumps until 3 frames agree, and clears after 6 misses', () {
+      final tracker = QuadTracker();
+      const base = Quad(
+        tl: Offset(0.15, 0.15),
+        tr: Offset(0.85, 0.15),
+        br: Offset(0.85, 0.85),
+        bl: Offset(0.15, 0.85),
+      );
+      expect(tracker.update(base), base);
+
+      // Single large jump (>15% diag) is ignored.
+      const jumped = Quad(
+        tl: Offset(0.40, 0.40),
+        tr: Offset(0.95, 0.40),
+        br: Offset(0.95, 0.95),
+        bl: Offset(0.40, 0.95),
+      );
+      expect(tracker.update(jumped), base);
+      expect(tracker.update(jumped), base);
+      // 3rd consecutive jump commits.
+      final adopted = tracker.update(jumped);
+      expect(adopted, isNotNull);
+      expect(adopted!.maxCornerDistance(jumped), lessThan(0.01));
+
+      // Cleared after 6 consecutive nulls.
+      for (var i = 0; i < 5; i++) {
+        expect(tracker.update(null), isNotNull);
+      }
+      expect(tracker.update(null), isNull);
+    });
+
+    test('triggers stability after 10 steady frames with cooldown', () {
+      final tracker = QuadTracker();
+      const q = Quad(
+        tl: Offset(0.2, 0.2),
+        tr: Offset(0.8, 0.2),
+        br: Offset(0.8, 0.8),
+        bl: Offset(0.2, 0.8),
+      );
+      for (var i = 0; i < 10; i++) {
+        tracker.update(q);
+      }
+      expect(tracker.isStable, isTrue);
+      final t0 = DateTime(2026, 1, 1, 12, 0, 0);
+      expect(tracker.canAutoCapture(t0), isTrue);
+      tracker.markAutoCaptured(t0);
+      expect(tracker.canAutoCapture(t0.add(const Duration(milliseconds: 500))), isFalse);
+
+      for (var i = 0; i < 10; i++) {
+        tracker.update(q);
+      }
+      expect(tracker.canAutoCapture(t0.add(const Duration(seconds: 2))), isTrue);
+    });
+
+    test('maps sensor quad 90deg clockwise and compacts strided Y plane', () {
+      const sensor = Quad(
+        tl: Offset(0.1, 0.2),
+        tr: Offset(0.8, 0.2),
+        br: Offset(0.8, 0.7),
+        bl: Offset(0.1, 0.7),
+      );
+      final mapped = mapSensorQuadToPortrait(sensor, 90);
+      expect(mapped.tl.dx, closeTo(0.3, 1e-9));
+      expect(mapped.tl.dy, closeTo(0.1, 1e-9));
+
+      // 3x2 image with stride=5
+      final strided = Uint8List.fromList([
+        1, 2, 3, 99, 99,
+        4, 5, 6, 88, 88,
+      ]);
+      expect(extractCompactYPlane(strided, 3, 2, 5), [1, 2, 3, 4, 5, 6]);
     });
   });
 }
