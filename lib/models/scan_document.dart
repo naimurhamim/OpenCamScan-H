@@ -10,6 +10,7 @@ class ScanDocument {
     required this.createdAt,
     required this.updatedAt,
     required this.pages,
+    this.folderId,
   });
 
   factory ScanDocument.fromJson(Map<String, dynamic> json) {
@@ -22,6 +23,7 @@ class ScanDocument {
       pages: rawPages
           .map((e) => ScanPage.fromJson(e as Map<String, dynamic>))
           .toList(growable: false),
+      folderId: json['folderId'] as String?,
     );
   }
 
@@ -34,6 +36,7 @@ class ScanDocument {
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<ScanPage> pages;
+  final String? folderId;
 
   String? get coverThumbPath => pages.isEmpty ? null : pages.first.thumbPath;
 
@@ -43,6 +46,8 @@ class ScanDocument {
     DateTime? createdAt,
     DateTime? updatedAt,
     List<ScanPage>? pages,
+    String? folderId,
+    bool clearFolder = false,
   }) {
     return ScanDocument(
       id: id ?? this.id,
@@ -50,6 +55,7 @@ class ScanDocument {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       pages: pages ?? this.pages,
+      folderId: clearFolder ? null : (folderId ?? this.folderId),
     );
   }
 
@@ -59,5 +65,6 @@ class ScanDocument {
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
         'pages': pages.map((p) => p.toJson()).toList(growable: false),
+        if (folderId != null) 'folderId': folderId,
       };
 }

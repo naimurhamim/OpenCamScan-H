@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/scan_document.dart';
+import '../models/scan_folder.dart';
 import '../models/scan_page.dart';
 import '../providers/scan_session_provider.dart';
 import '../scanner/scanner_engine.dart';
@@ -34,6 +35,11 @@ class StorageService {
   Future<File> _indexFile() async {
     final root = await rootDir();
     return File('${root.path}${Platform.pathSeparator}index.json');
+  }
+
+  Future<File> _foldersFile() async {
+    final root = await rootDir();
+    return File('${root.path}${Platform.pathSeparator}folders.json');
   }
 
   Future<Directory> _docDir(String docId) async {
@@ -67,6 +73,35 @@ class StorageService {
     final tmp = File('${file.path}.tmp');
     final encoded = jsonEncode(
       documents.map((d) => d.toJson()).toList(growable: false),
+    );
+    await tmp.writeAsString(encoded, flush: true);
+    await tmp.rename(file.path);
+  }
+
+  Future<List<ScanFolder>> loadFolders() async {
+    final file = await _foldersFile();
+    if (!file.existsSync()) return [];
+    try {
+      final raw = await file.readAsString();
+      if (raw.trim().isEmpty) return [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return [];
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(ScanFolder.fromJson)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Atomically writes `folders.json` via a temporary file + rename.
+  Future<void> saveFolders(List<ScanFolder> folders) async {
+    final file = await _foldersFile();
+    await file.parent.create(recursive: true);
+    final tmp = File('${file.path}.tmp');
+    final encoded = jsonEncode(
+      folders.map((f) => f.toJson()).toList(growable: false),
     );
     await tmp.writeAsString(encoded, flush: true);
     await tmp.rename(file.path);

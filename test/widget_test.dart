@@ -13,6 +13,8 @@ import 'package:opencamscan/providers/update_provider.dart';
 import 'package:opencamscan/scanner/geometry.dart';
 import 'package:opencamscan/services/storage_service.dart';
 import 'package:opencamscan/services/update_service.dart';
+import 'package:opencamscan/widgets/doc_card.dart';
+import 'package:opencamscan/widgets/doc_list_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _pumpAppLoaded(WidgetTester tester, Widget app) async {
@@ -34,7 +36,7 @@ Future<void> _pumpAppLoaded(WidgetTester tester, Widget app) async {
 }
 
 void main() {
-  testWidgets('Home screen renders empty state and search/sort controls', (
+  testWidgets('MainShell Home tab renders 4 bottom tabs, quick actions, and empty state', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -59,13 +61,20 @@ void main() {
       ),
     );
 
-    expect(find.text('OpenCamScan'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Files'), findsOneWidget);
+    expect(find.text('Tools'), findsOneWidget);
+    expect(find.text('Me'), findsOneWidget);
+
+    expect(find.text('Smart Scan'), findsOneWidget);
+    expect(find.text('Batch Scan'), findsOneWidget);
+    expect(find.text('Import Images'), findsOneWidget);
+    expect(find.text('Import Files'), findsOneWidget);
+    expect(find.text('Recents'), findsOneWidget);
     expect(find.text('No documents yet'), findsOneWidget);
-    expect(find.text('Scan Document'), findsOneWidget);
-    expect(find.text('Import'), findsOneWidget);
   });
 
-  testWidgets('Home screen displays persisted documents and filters by search', (
+  testWidgets('Home displays persisted Recents list with quick actions and search filter', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -81,14 +90,15 @@ void main() {
     });
 
     final storage = StorageService(rootProvider: () async => tmpRoot!);
-    final now = DateTime(2026, 12, 13, 12, 0);
+    final newer = DateTime(2026, 12, 13, 14, 0);
+    final older = DateTime(2026, 12, 13, 12, 0);
     await tester.runAsync(
       () => storage.saveDocuments([
         ScanDocument(
           id: 'doc-1',
           title: 'Tax Receipt',
-          createdAt: now,
-          updatedAt: now,
+          createdAt: newer,
+          updatedAt: newer,
           pages: [
             ScanPage(
               id: 'p-1',
@@ -103,6 +113,61 @@ void main() {
         ScanDocument(
           id: 'doc-2',
           title: 'Lecture Notes',
+          createdAt: older,
+          updatedAt: older,
+          pages: const [],
+        ),
+      ]),
+    );
+
+    await _pumpAppLoaded(
+      tester,
+      OpenCamScanApp(
+        skipSplash: true,
+        storageService: storage,
+        autoCheckUpdates: false,
+      ),
+    );
+
+    expect(find.text('Tax Receipt'), findsWidgets);
+    expect(find.text('Lecture Notes'), findsWidgets);
+    // Quick action buttons appear on the newest item.
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.text('Export PDF'), findsWidgets);
+    expect(find.text('View'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'Receipt');
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 5),
+    );
+    expect(find.text('Tax Receipt'), findsOneWidget);
+    expect(find.text('Lecture Notes'), findsNothing);
+  });
+
+  testWidgets('Files tab creates folders and toggles List/Grid view, Tools shows active features', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final tmpRoot = await tester.runAsync(
+      () => Directory.systemTemp.createTemp('opencamscan_files_'),
+    );
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        if (tmpRoot != null && tmpRoot.existsSync()) {
+          await tmpRoot.delete(recursive: true);
+        }
+      });
+    });
+
+    final storage = StorageService(rootProvider: () async => tmpRoot!);
+    final now = DateTime(2026, 12, 13, 14, 0);
+    await tester.runAsync(
+      () => storage.saveDocuments([
+        ScanDocument(
+          id: 'doc-1',
+          title: 'Invoice 01',
           createdAt: now,
           updatedAt: now,
           pages: const [],
@@ -119,20 +184,40 @@ void main() {
       ),
     );
 
-    expect(find.text('Tax Receipt'), findsOneWidget);
-    expect(find.text('Lecture Notes'), findsOneWidget);
+    // Switch to Files tab.
+    await tester.tap(find.text('Files'));
+    await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'Receipt');
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 100),
-      EnginePhase.sendSemanticsUpdate,
-      const Duration(seconds: 5),
+    expect(find.text('All (1)'), findsOneWidget);
+    expect(find.text('Create Folder'), findsOneWidget);
+
+    // Create a local folder.
+    await tester.tap(find.text('Create Folder'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(AlertDialog).descendantTextField, 'University');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
     );
-    expect(find.text('Tax Receipt'), findsOneWidget);
-    expect(find.text('Lecture Notes'), findsNothing);
+    await tester.pumpAndSettle();
+
+    expect(find.text('University'), findsOneWidget);
+
+    // Toggle List -> Grid view.
+    expect(find.byType(DocListTile), findsWidgets);
+    await tester.tap(find.byTooltip('Grid view'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DocCard), findsOneWidget);
+
+    // Switch to Tools tab and check working tools.
+    await tester.tap(find.text('Tools'));
+    await tester.pumpAndSettle();
+    expect(find.text('Export PDF'), findsWidgets);
+    expect(find.text('Export JPG'), findsOneWidget);
   });
 
-  testWidgets('Home screen shows update banner and Settings displays Check for Updates', (
+  testWidgets('Home shows update banner and Me tab displays Google Drive placeholder and Check for Updates', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -178,15 +263,23 @@ void main() {
     expect(find.text('Update v1.4.0 available'), findsOneWidget);
     expect(find.text('View'), findsOneWidget);
 
-    // Open Settings and verify the Check for Updates tile + New badge.
-    await tester.tap(find.byTooltip('Settings'));
+    // Switch to Me tab.
+    await tester.tap(find.text('Me'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Google Drive Backup'), findsOneWidget);
+    expect(find.text('Coming Soon'), findsOneWidget);
+
+    // MeScreen uses ListView; scroll down until Check for Updates is visible.
     final updateTile = find.text('Check for Updates');
+    final meScrollable = find.descendant(
+      of: find.byType(IndexedStack),
+      matching: find.byType(Scrollable),
+    ).last;
     await tester.scrollUntilVisible(
       updateTile,
       300.0,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: meScrollable,
     );
     await tester.pumpAndSettle();
 
@@ -194,4 +287,9 @@ void main() {
     expect(find.text('New version v1.4.0 available'), findsOneWidget);
     expect(find.text('New'), findsOneWidget);
   });
+}
+
+extension _AlertDialogFinderExt on Finder {
+  Finder get descendantTextField =>
+      find.descendant(of: this, matching: find.byType(TextField));
 }

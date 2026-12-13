@@ -3,18 +3,20 @@ import 'package:flutter/material.dart';
 import '../scanner/geometry.dart';
 import '../theme/app_tokens.dart';
 
-/// Draws the live detected quadrilateral over the BoxFit.cover camera preview,
-/// or an animated coral scan line when no document is currently locked.
+/// Draws the live detected quadrilateral over the camera preview,
+/// or an animated coral scan line inside the preview bounds when unlocked.
 class QuadOverlay extends StatefulWidget {
   const QuadOverlay({
     super.key,
     required this.quad,
     required this.previewPortraitSize,
+    this.previewFit = BoxFit.contain,
     this.stabilityProgress = 0.0,
   });
 
   final Quad? quad;
   final Size previewPortraitSize;
+  final BoxFit previewFit;
   final double stabilityProgress;
 
   @override
@@ -52,6 +54,7 @@ class _QuadOverlayState extends State<QuadOverlay>
             painter: _QuadOverlayPainter(
               quad: widget.quad,
               previewPortraitSize: widget.previewPortraitSize,
+              previewFit: widget.previewFit,
               stabilityProgress: widget.stabilityProgress,
               scanFraction: _scanController.value,
               primary: colors.primary,
@@ -69,6 +72,7 @@ class _QuadOverlayPainter extends CustomPainter {
   const _QuadOverlayPainter({
     required this.quad,
     required this.previewPortraitSize,
+    required this.previewFit,
     required this.stabilityProgress,
     required this.scanFraction,
     required this.primary,
@@ -78,17 +82,18 @@ class _QuadOverlayPainter extends CustomPainter {
 
   final Quad? quad;
   final Size previewPortraitSize;
+  final BoxFit previewFit;
   final double stabilityProgress;
   final double scanFraction;
   final Color primary;
   final Color coral;
   final Color sunny;
 
-  Rect _coverPreviewRect(Size canvasSize) {
+  Rect _viewportRect(Size canvasSize) {
     if (previewPortraitSize.width <= 0 || previewPortraitSize.height <= 0) {
       return Offset.zero & canvasSize;
     }
-    final fitted = applyBoxFit(BoxFit.cover, previewPortraitSize, canvasSize);
+    final fitted = applyBoxFit(previewFit, previewPortraitSize, canvasSize);
     final dest = fitted.destination;
     final dx = (canvasSize.width - dest.width) * 0.5;
     final dy = (canvasSize.height - dest.height) * 0.5;
@@ -97,13 +102,13 @@ class _QuadOverlayPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final viewport = _viewportRect(size);
     final activeQuad = quad;
     if (activeQuad == null) {
-      _paintScanLine(canvas, size);
+      _paintScanLine(canvas, viewport);
       return;
     }
 
-    final viewport = _coverPreviewRect(size);
     Offset mapPt(Offset norm) => Offset(
           viewport.left + norm.dx * viewport.width,
           viewport.top + norm.dy * viewport.height,
@@ -138,10 +143,10 @@ class _QuadOverlayPainter extends CustomPainter {
     }
   }
 
-  void _paintScanLine(Canvas canvas, Size size) {
-    final y = size.height * (0.18 + 0.64 * scanFraction);
-    final left = size.width * 0.10;
-    final right = size.width * 0.90;
+  void _paintScanLine(Canvas canvas, Rect viewport) {
+    final y = viewport.top + viewport.height * (0.14 + 0.72 * scanFraction);
+    final left = viewport.left + viewport.width * 0.08;
+    final right = viewport.right - viewport.width * 0.08;
 
     final glow = Paint()
       ..color = coral.withValues(alpha: 0.30)
@@ -168,6 +173,7 @@ class _QuadOverlayPainter extends CustomPainter {
   bool shouldRepaint(covariant _QuadOverlayPainter oldDelegate) =>
       oldDelegate.quad != quad ||
       oldDelegate.previewPortraitSize != previewPortraitSize ||
+      oldDelegate.previewFit != previewFit ||
       oldDelegate.stabilityProgress != stabilityProgress ||
       oldDelegate.scanFraction != scanFraction ||
       oldDelegate.primary != primary ||

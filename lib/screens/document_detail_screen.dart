@@ -9,6 +9,7 @@ import '../models/scan_page.dart';
 import '../providers/documents_provider.dart';
 import '../services/scan_flow.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/doc_actions.dart';
 import '../widgets/export_sheet.dart';
 import '../widgets/glass_surface.dart';
 import 'crop_screen.dart';
@@ -26,36 +27,6 @@ class DocumentDetailScreen extends StatelessWidget {
   final String documentId;
   final Future<void> Function(BuildContext context, ScanDocument doc)?
       onExportRequested;
-
-  Future<void> _rename(BuildContext context, ScanDocument doc) async {
-    final controller = TextEditingController(text: doc.title);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Rename Document'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (v) => Navigator.of(ctx).pop(v),
-          decoration: const InputDecoration(hintText: 'Document name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (result == null || !context.mounted) return;
-    await context.read<DocumentsProvider>().renameDocument(doc.id, result);
-  }
 
   Future<void> _reCropPage(
     BuildContext context,
@@ -206,7 +177,9 @@ class DocumentDetailScreen extends StatelessWidget {
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: GestureDetector(
-                        onTap: () => unawaited(_rename(context, doc)),
+                        onTap: () => unawaited(
+                          showRenameDocumentDialog(context, doc),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

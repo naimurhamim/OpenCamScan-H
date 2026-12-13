@@ -14,10 +14,14 @@ import '../services/pdf_service.dart';
 import '../theme/app_tokens.dart';
 import 'glass_surface.dart';
 
-enum _ExportFormat { pdf, jpg }
+enum ExportFormat { pdf, jpg }
 
 /// Opens the frosted glass export sheet for a multi-page [ScanDocument].
-Future<void> showExportSheet(BuildContext context, ScanDocument doc) {
+Future<void> showExportSheet(
+  BuildContext context,
+  ScanDocument doc, {
+  ExportFormat initialFormat = ExportFormat.pdf,
+}) {
   if (doc.pages.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('No pages to export.')),
@@ -27,22 +31,30 @@ Future<void> showExportSheet(BuildContext context, ScanDocument doc) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => ExportSheet(document: doc),
+    builder: (_) => ExportSheet(
+      document: doc,
+      initialFormat: initialFormat,
+    ),
   );
 }
 
 /// Frosted glass bottom sheet to save or share PDF / JPG exports.
 class ExportSheet extends StatefulWidget {
-  const ExportSheet({super.key, required this.document});
+  const ExportSheet({
+    super.key,
+    required this.document,
+    this.initialFormat = ExportFormat.pdf,
+  });
 
   final ScanDocument document;
+  final ExportFormat initialFormat;
 
   @override
   State<ExportSheet> createState() => _ExportSheetState();
 }
 
 class _ExportSheetState extends State<ExportSheet> {
-  _ExportFormat _format = _ExportFormat.pdf;
+  late ExportFormat _format;
   late PdfPageSize _pageSize;
   late PdfQuality _quality;
   bool _busy = false;
@@ -50,6 +62,7 @@ class _ExportSheetState extends State<ExportSheet> {
   @override
   void initState() {
     super.initState();
+    _format = widget.initialFormat;
     final settings = context.read<SettingsProvider>();
     _pageSize = settings.defaultPdfPageSize;
     _quality = settings.defaultPdfQuality;
@@ -70,7 +83,7 @@ class _ExportSheetState extends State<ExportSheet> {
     setState(() => _busy = true);
     try {
       final base = _safeBaseName();
-      if (_format == _ExportFormat.pdf) {
+      if (_format == ExportFormat.pdf) {
         final bytes = await PdfService.generatePdfBytes(
           pagePaths: _pagePaths,
           pageSize: _pageSize,
@@ -136,7 +149,7 @@ class _ExportSheetState extends State<ExportSheet> {
       final base = _safeBaseName();
       final files = <XFile>[];
 
-      if (_format == _ExportFormat.pdf) {
+      if (_format == ExportFormat.pdf) {
         final bytes = await PdfService.generatePdfBytes(
           pagePaths: _pagePaths,
           pageSize: _pageSize,
@@ -230,19 +243,19 @@ class _ExportSheetState extends State<ExportSheet> {
                   GlassPillButton(
                     label: 'PDF',
                     icon: Icons.picture_as_pdf_rounded,
-                    selected: _format == _ExportFormat.pdf,
-                    onTap: () => setState(() => _format = _ExportFormat.pdf),
+                    selected: _format == ExportFormat.pdf,
+                    onTap: () => setState(() => _format = ExportFormat.pdf),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   GlassPillButton(
                     label: 'JPG Images',
                     icon: Icons.image_rounded,
-                    selected: _format == _ExportFormat.jpg,
-                    onTap: () => setState(() => _format = _ExportFormat.jpg),
+                    selected: _format == ExportFormat.jpg,
+                    onTap: () => setState(() => _format = ExportFormat.jpg),
                   ),
                 ],
               ),
-              if (_format == _ExportFormat.pdf) ...[
+              if (_format == ExportFormat.pdf) ...[
                 const SizedBox(height: AppSpacing.md),
                 Text('Page Size', style: textTheme.labelMedium),
                 const SizedBox(height: AppSpacing.xs),

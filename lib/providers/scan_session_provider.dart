@@ -32,15 +32,18 @@ class StagedScanPage {
 class ScanSessionProvider extends ChangeNotifier {
   final List<StagedScanPage> _pages = [];
   String? _targetDocumentId;
+  String? _targetFolderId;
 
   String? get targetDocumentId => _targetDocumentId;
+  String? get targetFolderId => _targetFolderId;
   List<StagedScanPage> get pages => List.unmodifiable(_pages);
   List<String> get stagedThumbnails =>
       _pages.map((p) => p.thumbPath).toList(growable: false);
 
-  void startSession({String? targetDocumentId}) {
+  void startSession({String? targetDocumentId, String? targetFolderId}) {
     _pages.clear();
     _targetDocumentId = targetDocumentId;
+    _targetFolderId = targetFolderId;
     notifyListeners();
   }
 
@@ -57,6 +60,7 @@ class ScanSessionProvider extends ChangeNotifier {
   void clear() {
     _pages.clear();
     _targetDocumentId = null;
+    _targetFolderId = null;
     notifyListeners();
   }
 }

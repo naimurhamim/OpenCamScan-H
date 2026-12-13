@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/scan_document.dart';
+import '../models/scan_folder.dart';
 import '../models/scan_page.dart';
 import '../scanner/scanner_engine.dart';
 import '../services/storage_service.dart';
@@ -20,10 +21,13 @@ class DocumentsProvider extends ChangeNotifier {
   final Uuid _uuid = const Uuid();
 
   List<ScanDocument> _documents = [];
+  List<ScanFolder> _folders = [];
   bool _loading = true;
   Future<void> _writeChain = Future.value();
+  Future<void> _folderWriteChain = Future.value();
 
   List<ScanDocument> get documents => List.unmodifiable(_documents);
+  List<ScanFolder> get folders => List.unmodifiable(_folders);
   bool get loading => _loading;
 
   ScanDocument? findById(String id) {
@@ -33,12 +37,34 @@ class DocumentsProvider extends ChangeNotifier {
     return null;
   }
 
+  ScanFolder? findFolderById(String? id) {
+    if (id == null) return null;
+    for (final folder in _folders) {
+      if (folder.id == id) return folder;
+    }
+    return null;
+  }
+
+  int countDocumentsInFolder(String? folderId) {
+    if (folderId == null) return _documents.length;
+    var count = 0;
+    for (final doc in _documents) {
+      if (doc.folderId == folderId) count++;
+    }
+    return count;
+  }
+
   Future<void> load() async {
     if (!_loading) {
       _loading = true;
       notifyListeners();
     }
-    _documents = await _storage.loadDocuments();
+    final results = await Future.wait([
+      _storage.loadDocuments(),
+      _storage.loadFolders(),
+    ]);
+    _documents = results[0] as List<ScanDocument>;
+    _folders = results[1] as List<ScanFolder>;
     _loading = false;
     notifyListeners();
   }
@@ -47,6 +73,14 @@ class DocumentsProvider extends ChangeNotifier {
     final snapshot = List<ScanDocument>.unmodifiable(_documents);
     _writeChain = _writeChain.then((_) => _storage.saveDocuments(snapshot));
     return _writeChain;
+  }
+
+  Future<void> _persistFolders() {
+    final snapshot = List<ScanFolder>.unmodifiable(_folders);
+    _folderWriteChain = _folderWriteChain.then(
+      (_) => _storage.saveFolders(snapshot),
+    );
+    return _folderWriteChain;
   }
 
   /// Persists all pages staged in [session] into either an existing or new document.
@@ -85,6 +119,7 @@ class DocumentsProvider extends ChangeNotifier {
         createdAt: now,
         updatedAt: now,
         pages: persistedPages,
+        folderId: session.targetFolderId,
       );
       _documents = [result, ..._documents];
     }
@@ -121,17 +156,108 @@ class DocumentsProvider extends ChangeNotifier {
     await _persistIndex();
   }
 
-  Future<void> deleteDocument(String docId) async {
-    final idx = _documents.indexWhere((d) => d.id == docId);
-    if (idx < 0) return;
-    final doc = _documents[idx];
-    _documents = List<ScanDocument>.from(_documents)..removeAt(idx);
+  Future<void> deleteDocument(String docId) => deleteDocuments([docId]);
+
+  Future<void> deleteDocuments(Iterable<String> docIds) async {
+    final idSet = docIds.toSet();
+    if (idSet.isEmpty) return;
+
+    final removed = <ScanDocument>[];
+    final remaining = <ScanDocument>[];
+    for (final doc in _documents) {
+      if (idSet.contains(doc.id)) {
+        removed.add(doc);
+      } else {
+        remaining.add(doc);
+      }
+    }
+    if (removed.isEmpty) return;
+
+    _documents = remaining;
     notifyListeners();
 
-    await _storage.evictImagePaths(
-      doc.pages.expand((p) => [p.originalPath, p.processedPath, p.thumbPath]),
+    for (final doc in removed) {
+      await _storage.evictImagePaths(
+        doc.pages.expand((p) => [p.originalPath, p.processedPath, p.thumbPath]),
+      );
+      await _storage.deleteDocumentFolder(doc.id);
+    }
+    await _persistIndex();
+  }
+
+  Future<ScanFolder?> createFolder(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return null;
+    final folder = ScanFolder(
+      id: _uuid.v4(),
+      name: trimmed,
+      createdAt: DateTime.now(),
     );
-    await _storage.deleteDocumentFolder(docId);
+    _folders = [..._folders, folder];
+    notifyListeners();
+    await _persistFolders();
+    return folder;
+  }
+
+  Future<void> renameFolder(String folderId, String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return;
+    final idx = _folders.indexWhere((f) => f.id == folderId);
+    if (idx < 0) return;
+
+    _folders = List<ScanFolder>.from(_folders)
+      ..[idx] = _folders[idx].copyWith(name: trimmed);
+    notifyListeners();
+    await _persistFolders();
+  }
+
+  Future<void> deleteFolder(String folderId) async {
+    final idx = _folders.indexWhere((f) => f.id == folderId);
+    if (idx < 0) return;
+
+    _folders = List<ScanFolder>.from(_folders)..removeAt(idx);
+    var docsChanged = false;
+    _documents = [
+      for (final doc in _documents)
+        if (doc.folderId == folderId)
+          () {
+            docsChanged = true;
+            return doc.copyWith(clearFolder: true);
+          }()
+        else
+          doc,
+    ];
+    notifyListeners();
+
+    await _persistFolders();
+    if (docsChanged) {
+      await _persistIndex();
+    }
+  }
+
+  Future<void> moveDocumentsToFolder(
+    Iterable<String> docIds,
+    String? folderId,
+  ) async {
+    final idSet = docIds.toSet();
+    if (idSet.isEmpty) return;
+
+    var changed = false;
+    _documents = [
+      for (final doc in _documents)
+        if (idSet.contains(doc.id) && doc.folderId != folderId)
+          () {
+            changed = true;
+            return doc.copyWith(
+              folderId: folderId,
+              clearFolder: folderId == null,
+            );
+          }()
+        else
+          doc,
+    ];
+    if (!changed) return;
+    notifyListeners();
     await _persistIndex();
   }
 

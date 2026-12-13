@@ -7,7 +7,7 @@ import 'providers/settings_provider.dart';
 import 'providers/update_provider.dart';
 import 'scanner/opencv_engine.dart';
 import 'scanner/scanner_engine.dart';
-import 'screens/home_screen.dart';
+import 'screens/main_shell.dart';
 import 'screens/splash_screen.dart';
 import 'services/storage_service.dart';
 import 'theme/app_theme.dart';
@@ -104,7 +104,7 @@ class _EntryGateState extends State<_EntryGate> {
               if (mounted) setState(() => _showingSplash = false);
             },
           )
-        : const HomeScreen(key: ValueKey('home'));
+        : const MainShell(key: ValueKey('main_shell'));
 
     return AnimatedSwitcher(
       duration:
