@@ -76,7 +76,7 @@ flutter build apk --release --split-per-abi --target-platform android-arm64,andr
 
 ## Pull Request Process
 
-1. Create a focused branch from `master` (e.g., `fix/edge-detection-contrast` or `feat/id-card-layout`).
+1. Create a focused branch from `main` (e.g., `fix/edge-detection-contrast` or `feat/id-card-layout`).
 2. Write clear, focused commits without bundling unrelated edits.
 3. Preserve existing docstrings/comments unrelated to your change and add concise tests for new behavior or bug fixes.
 4. Ensure `flutter analyze` reports **no issues** and all `flutter test` suites pass.
