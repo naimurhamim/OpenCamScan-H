@@ -50,6 +50,15 @@
 
 ---
 
+## Preview
+
+<div align="center">
+  <img src="docs/assets/opencamscan-demo.gif" alt="OpenCamScan-H animated app walkthrough" width="860" />
+  <p><sub>Quick walkthrough of Home, Files &amp; Folders, Offline Toolkit, and Capture Preferences — completely offline with zero ads.</sub></p>
+</div>
+
+---
+
 ## Screenshots
 
 <table>
