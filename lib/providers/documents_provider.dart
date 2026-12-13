@@ -95,6 +95,17 @@ class DocumentsProvider extends ChangeNotifier {
     return result;
   }
 
+  /// Adds bulk-imported documents, keeping Recent order sorted by updatedAt descending.
+  Future<void> addImportedDocuments(List<ScanDocument> docs) async {
+    final valid = docs.where((d) => d.pages.isNotEmpty).toList(growable: false);
+    if (valid.isEmpty) return;
+
+    _documents = [...valid, ..._documents]
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    notifyListeners();
+    await _persistIndex();
+  }
+
   Future<void> renameDocument(String docId, String newTitle) async {
     final trimmed = newTitle.trim();
     if (trimmed.isEmpty) return;

@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 
 import '../models/scan_document.dart';
 import '../providers/documents_provider.dart';
+import '../services/camscanner_import_service.dart';
 import '../services/scan_flow.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/doc_card.dart';
 import '../widgets/export_sheet.dart';
 import '../widgets/glass_surface.dart';
+import '../widgets/import_options_sheet.dart';
 import 'document_detail_screen.dart';
 import 'settings_screen.dart';
 
@@ -40,9 +42,42 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   _DocSortMode _sortMode = _DocSortMode.dateDesc;
+  bool _importingShares = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initShareReceiver());
+    });
+  }
+
+  Future<void> _initShareReceiver() async {
+    final initial =
+        await CamScannerImportService.registerAndConsumeInitialShares(
+      (files) {
+        if (!mounted || files.isEmpty || _importingShares) return;
+        unawaited(_handleSharedFiles(files));
+      },
+    );
+    if (mounted && initial.isNotEmpty) {
+      await _handleSharedFiles(initial);
+    }
+  }
+
+  Future<void> _handleSharedFiles(List<ImportCandidate> files) async {
+    if (_importingShares || !mounted) return;
+    _importingShares = true;
+    try {
+      await runBulkImportWithProgress(context, preloadedCandidates: files);
+    } finally {
+      _importingShares = false;
+    }
+  }
 
   @override
   void dispose() {
+    CamScannerImportService.clearShareListener();
     _searchController.dispose();
     super.dispose();
   }
@@ -349,7 +384,7 @@ class _HomeScreenState extends State<HomeScreen> {
             GlassPillButton(
               label: 'Import',
               icon: Icons.photo_library_rounded,
-              onTap: () => unawaited(ScanFlow.startGalleryImport(context)),
+              onTap: () => unawaited(showImportOptionsSheet(context)),
             ),
             const SizedBox(width: AppSpacing.md),
             NavyPillButton(

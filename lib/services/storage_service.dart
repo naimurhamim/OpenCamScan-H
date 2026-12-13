@@ -72,11 +72,9 @@ class StorageService {
     await tmp.rename(file.path);
   }
 
-  /// Copies a staged scan page into permanent document storage and builds a thumbnail.
-  Future<ScanPage> persistStagedPage(
+  Future<({String origPath, String procPath, String thumbPath})> _createPagePaths(
     String docId,
-    StagedScanPage staged,
-    ScannerEngine engine,
+    String pageId,
   ) async {
     final docFolder = await _docDir(docId);
     final sep = Platform.pathSeparator;
@@ -88,30 +86,66 @@ class StorageService {
     await procDir.create(recursive: true);
     await thumbDir.create(recursive: true);
 
-    final origPath = '${origDir.path}$sep${staged.id}.jpg';
-    final procPath = '${procDir.path}$sep${staged.id}.jpg';
-    final thumbPath = '${thumbDir.path}$sep${staged.id}.jpg';
+    return (
+      origPath: '${origDir.path}$sep$pageId.jpg',
+      procPath: '${procDir.path}$sep$pageId.jpg',
+      thumbPath: '${thumbDir.path}$sep$pageId.jpg',
+    );
+  }
 
-    await File(staged.originalPath).copy(origPath);
-    await File(staged.processedPath).copy(procPath);
+  /// Copies a staged scan page into permanent document storage and builds a thumbnail.
+  Future<ScanPage> persistStagedPage(
+    String docId,
+    StagedScanPage staged,
+    ScannerEngine engine,
+  ) async {
+    final paths = await _createPagePaths(docId, staged.id);
+
+    await File(staged.originalPath).copy(paths.origPath);
+    await File(staged.processedPath).copy(paths.procPath);
     if (staged.thumbPath.isNotEmpty && File(staged.thumbPath).existsSync()) {
-      await File(staged.thumbPath).copy(thumbPath);
+      await File(staged.thumbPath).copy(paths.thumbPath);
     } else {
-      await engine.thumbnail(procPath, thumbPath, 360);
+      await engine.thumbnail(paths.procPath, paths.thumbPath, 360);
     }
 
-    await evictImagePaths([origPath, procPath, thumbPath]);
+    await evictImagePaths([paths.origPath, paths.procPath, paths.thumbPath]);
 
     return ScanPage(
       id: staged.id,
-      originalPath: origPath,
-      processedPath: procPath,
-      thumbPath: thumbPath,
+      originalPath: paths.origPath,
+      processedPath: paths.procPath,
+      thumbPath: paths.thumbPath,
       quad: staged.quad,
       filter: staged.filter,
       rotation: staged.rotation,
       brightness: staged.brightness,
       contrast: staged.contrast,
+    );
+  }
+
+  /// Persists an already-rendered PDF page or imported image into document storage.
+  Future<ScanPage> persistImportedPage({
+    required String docId,
+    required String pageId,
+    required String sourceImagePath,
+    required ScannerEngine engine,
+  }) async {
+    final paths = await _createPagePaths(docId, pageId);
+
+    await File(sourceImagePath).copy(paths.origPath);
+    await File(sourceImagePath).copy(paths.procPath);
+    await engine.thumbnail(paths.procPath, paths.thumbPath, 360);
+
+    await evictImagePaths([paths.origPath, paths.procPath, paths.thumbPath]);
+
+    return ScanPage(
+      id: pageId,
+      originalPath: paths.origPath,
+      processedPath: paths.procPath,
+      thumbPath: paths.thumbPath,
+      quad: Quad.fullInset(0.0),
+      filter: FilterType.original,
     );
   }
 

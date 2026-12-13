@@ -8,6 +8,7 @@ import '../models/pdf_options.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/glass_surface.dart';
+import '../widgets/import_options_sheet.dart';
 
 /// App preferences and offline open-source credits screen.
 class SettingsScreen extends StatelessWidget {
@@ -184,6 +185,39 @@ class SettingsScreen extends StatelessWidget {
                                 ),
                               ),
                           ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _SectionLabel('CamScanner Migration'),
+                  const SizedBox(height: AppSpacing.sm),
+                  GlassContainer(
+                    elevated: true,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Import PDFs & Images',
+                          style: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Select multiple PDFs or exported photos from CamScanner to restore them into Recent with original names and dates.',
+                          style: textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                unawaited(runBulkImportWithProgress(context)),
+                            icon: const Icon(Icons.folder_copy_rounded, size: 18),
+                            label: const Text('Import PDFs / Images'),
+                          ),
                         ),
                       ],
                     ),
