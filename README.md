@@ -8,28 +8,19 @@
   </p>
 
   <p>
-    <a href="https://github.com/naimurhamim/OpenCamScan-H/releases/latest">
-      <img src="https://img.shields.io/github/v/release/naimurhamim/OpenCamScan-H?style=flat-square&color=2F5BFF" alt="Latest Release" />
-    </a>
-    <a href="https://github.com/naimurhamim/OpenCamScan-H/stargazers">
-      <img src="https://img.shields.io/github/stars/naimurhamim/OpenCamScan-H?style=flat-square&color=FFC531" alt="GitHub Stars" />
-    </a>
-    <a href="LICENSE">
-      <img src="https://img.shields.io/badge/License-MIT-2F5BFF?style=flat-square" alt="MIT License" />
-    </a>
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/releases/latest"><img src="https://img.shields.io/github/v/release/naimurhamim/OpenCamScan-H?style=flat-square&color=2F5BFF" alt="Latest Release" /></a>
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/stargazers"><img src="https://img.shields.io/github/stars/naimurhamim/OpenCamScan-H?style=flat-square&color=FFC531" alt="GitHub Stars" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2F5BFF?style=flat-square" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square" alt="Android" />
     <img src="https://img.shields.io/badge/Offline-100%25%20Private-15803D?style=flat-square" alt="100% Offline & Private" />
     <img src="https://img.shields.io/badge/Ads%20%26%20Watermarks-Zero-FF6B4A?style=flat-square" alt="Zero Ads & Watermarks" />
   </p>
 
   <p>
-    <a href="https://github.com/naimurhamim/OpenCamScan-H/releases/latest"><strong>Download Latest APK</strong></a>
-    &nbsp;&middot;&nbsp;
-    <a href="https://github.com/naimurhamim/OpenCamScan-H/issues/new?template=bug_report.md">Report a Bug</a>
-    &nbsp;&middot;&nbsp;
-    <a href="https://github.com/naimurhamim/OpenCamScan-H/issues/new?template=feature_request.md">Request a Feature</a>
-    &nbsp;&middot;&nbsp;
-    <a href="CONTRIBUTING.md">Contributing</a>
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/releases/latest"><img src="docs/assets/buttons/download.svg" alt="Download Latest APK" height="40" /></a>&nbsp;
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/issues/new?template=bug_report.md"><img src="docs/assets/buttons/bug.svg" alt="Report a Bug" height="40" /></a>&nbsp;
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/issues/new?template=feature_request.md"><img src="docs/assets/buttons/feature.svg" alt="Request a Feature" height="40" /></a>&nbsp;
+    <a href="CONTRIBUTING.md"><img src="docs/assets/buttons/contributing.svg" alt="Contributing" height="40" /></a>
   </p>
 </div>
 
