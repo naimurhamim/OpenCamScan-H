@@ -1,34 +1,141 @@
-# OpenCamScan-H
+<div align="center">
+  <img src="assets/images/app_logo.png" alt="OpenCamScan-H Logo" width="110" />
 
-Free, open-source, lightweight, 100% offline document scanner for Android built with Flutter and OpenCV (`opencv_dart`).
+  <h1>OpenCamScan-H</h1>
 
-## Features
+  <p>
+    <strong>A free, open-source, lightweight, offline CamScanner alternative for Android — no ads, no watermarks, no forced sign-ups.</strong>
+  </p>
 
-- **100% Offline & Private**: Zero `INTERNET` permission in the Android manifest, no cloud uploads, no ads, no analytics.
-- **Custom OpenCV Pipeline**:
-  - Multi-candidate edge detection (auto-threshold Canny, adaptive threshold, HSV saturation channel) with geometric quadrilateral scoring and Hough-line intersection fallback.
-  - Temporal live quad smoothing with auto-capture stability trigger.
-  - Capture-time high-resolution corner refinement.
-  - Interactive manual corner & edge-midpoint adjustment with a live magnifier loupe.
-  - Cubic perspective warp (`warpPerspective`).
-  - Document filters: Original, Magic Color (shadow illumination division + contrast + unsharp), Grayscale (CLAHE), B&W (shadow removal + adaptive threshold), and Lighten.
-- **Multi-page Documents & Export**: Reorder, rotate, re-crop, filter, and export to PDF (A4, Letter, or Fit Image with Small/Medium/Best quality) or JPG.
-- **Glassmorphism UI**: Light & Dark frosted glass surfaces with bundled offline `Manrope` typography.
+  <p>
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/releases/latest">
+      <img src="https://img.shields.io/github/v/release/naimurhamim/OpenCamScan-H?style=flat-square&color=2F5BFF" alt="Latest Release" />
+    </a>
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/stargazers">
+      <img src="https://img.shields.io/github/stars/naimurhamim/OpenCamScan-H?style=flat-square&color=FFC531" alt="GitHub Stars" />
+    </a>
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/License-MIT-2F5BFF?style=flat-square" alt="MIT License" />
+    </a>
+    <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square" alt="Android" />
+    <img src="https://img.shields.io/badge/Offline-100%25%20Private-15803D?style=flat-square" alt="100% Offline & Private" />
+    <img src="https://img.shields.io/badge/Ads%20%26%20Watermarks-Zero-FF6B4A?style=flat-square" alt="Zero Ads & Watermarks" />
+  </p>
 
-## Build Steps
+  <p>
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/releases/latest"><strong>Download Latest APK</strong></a>
+    &nbsp;&middot;&nbsp;
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/issues/new?template=bug_report.md">Report a Bug</a>
+    &nbsp;&middot;&nbsp;
+    <a href="https://github.com/naimurhamim/OpenCamScan-H/issues/new?template=feature_request.md">Request a Feature</a>
+    &nbsp;&middot;&nbsp;
+    <a href="CONTRIBUTING.md">Contributing</a>
+  </p>
+</div>
 
-1. Install Flutter (3.38+ / Dart 3.10+ for Native Assets hooks) and Android SDK with NDK + CMake.
-2. Fetch dependencies:
-   ```sh
-   flutter pub get
-   ```
-3. Build release split APKs (the first build compiles OpenCV from source for `core`, `imgproc`, and `imgcodecs`):
-   ```sh
-   flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
-   ```
+---
 
-## Open-Source Credits & Licenses
+## Why OpenCamScan-H?
 
-- **OpenCamScan-H**: MIT License (Copyright 2026 Naimur Hamim).
-- **OpenCV / `opencv_dart` (`dartcv4`)**: Apache License 2.0 (<https://opencv.org/>, <https://github.com/rainyl/opencv_dart>).
-- **Manrope Font**: SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
+**OpenCamScan-H** is built for anyone who wants the familiar, fast document scanning workflow of CamScanner — without pop-up ads, paywalled filters, branded PDF watermarks, subscriptions, or mandatory cloud accounts. Every scan is processed and stored right on your phone, completely offline.
+
+| Feature | OpenCamScan-H | Typical Ad-Supported Scanners |
+| :--- | :---: | :---: |
+| **Price & Subscriptions** | 100% Free forever | Freemium / Monthly paywalls |
+| **Banner & Pop-Up Ads** | Zero ads | Frequent full-screen ads |
+| **PDF & JPG Watermarks** | None | Forced logo on free tier |
+| **Scanning & File Storage** | 100% Offline on your device | Cloud-pushed / online telemetry |
+| **Account Required** | No login needed | Forced sign-in prompts |
+| **Open Source** | MIT License | Closed source |
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/01-home.jpg" alt="OpenCamScan-H Home and Recents screen" width="210" />
+      <br /><sub><strong>Home &amp; Recents</strong></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/02-files.jpg" alt="OpenCamScan-H Files and Folders screen" width="210" />
+      <br /><sub><strong>Files &amp; Folders</strong></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/03-tools.jpg" alt="OpenCamScan-H Offline Tools screen" width="210" />
+      <br /><sub><strong>Offline Tools</strong></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/04-me-settings.jpg" alt="OpenCamScan-H Settings and Preferences screen" width="210" />
+      <br /><sub><strong>Settings &amp; Preferences</strong></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Key Features
+
+- **Familiar Single & Batch Scanning:** Clean, uncropped `4:3` camera viewfinder with **Single** mode (opens straight into Review) and **Batch** mode (queues pages into a bottom-right stacked thumbnail dock with quick **Undo**).
+- **Smart Edge Detection & Precision Cropping:** Automatically finds document outer borders (while ignoring boxes drawn inside notebooks), paired with manual 4-corner and edge-midpoint handles and a precision magnifier loupe.
+- **Sharp, Steady Captures:** Built-in anti-shake capture waits briefly for your hand to steady before snapping, along with optional camera shutter sound, tap-to-focus, and Flash control (`Off` / `Auto` / `Torch`).
+- **Dark Studio Review & Edit Carousel:** Swipe smoothly across scanned pages with instant **Compare** (`Original` vs enhanced scan), **Retake**, **Rotate Left**, **Crop**, **Delete**, inline document renaming, and **Apply to all pages** filters.
+- **5 Document Enhancement Filters:** Choose from **Original**, **Magic Color**, **Grayscale**, **B&W**, and **Lighten**, plus fine-grained **Brightness** and **Contrast** sliders — completely non-destructive so original captures remain safe.
+- **Multi-Page Organization & Folders:** Create local folders, move documents seamlessly, switch between List and Grid views, search instantly, reorder pages, and batch-delete.
+- **Watermark-Free PDF & JPG Export:** Export clean, watermark-free multi-page PDFs (`A4`, `Letter`, or `Fit Image` in `Small`, `Medium`, or `Best` quality) or crisp JPG images and share directly to any app.
+- **Easy CamScanner Migration:** Bring in existing PDFs and images from another scanner via your phone's Share menu or bulk file import while preserving document names and scan dates.
+- **Built-In Update Checker:** Check for new GitHub releases directly inside the app (**Me → Check for Updates**).
+- **Light & Dark Glass UI:** Clean frosted glass interface designed for fast, comfortable everyday scanning.
+
+---
+
+## Installation
+
+1. Download the latest APK (`arm64-v8a` for modern Android phones) from [**GitHub Releases**](https://github.com/naimurhamim/OpenCamScan-H/releases/latest).
+2. Install the APK on your Android device (allow installs from unknown sources if prompted).
+3. Open **OpenCamScan-H** and start scanning offline right away — no sign-in required.
+
+---
+
+## Privacy Promise
+
+Your documents belong only to you:
+
+- **100% On-Device Processing:** Scanning, edge cropping, enhancement, folder organization, and PDF/JPG creation run completely offline on your phone.
+- **Zero Ads & Zero Trackers:** No analytics, no ad networks, and no background data collection.
+- **Minimal Network Usage:** Internet access is used strictly when checking GitHub Releases for app updates.
+
+---
+
+## Roadmap
+
+Upcoming features planned for future releases:
+
+- Optional personal **Google Drive backup** (using your own account, strictly opt-in)
+- Offline **OCR Text Extraction**
+- **ID Cards** dual-sided scan layout
+- Custom **Signatures** & user-defined **Watermarks**
+
+---
+
+## Contributing & Community
+
+Contributions, bug reports, UI suggestions, and feature ideas are always welcome!
+
+- Read our [**Contributing Guide**](CONTRIBUTING.md) before opening a pull request (includes developer setup and test instructions).
+- Follow our [**Code of Conduct**](CODE_OF_CONDUCT.md) in all community spaces.
+- Review our [**Security Policy**](SECURITY.md) if you discover a security or privacy issue.
+- Track releases in [**Changelog**](CHANGELOG.md).
+
+---
+
+## License
+
+This project is licensed under the [**MIT License**](LICENSE).
+
+---
+
+## Author
+
+**MD Naimur Rashid** — [Website](https://naimurrashid.dev/) &middot; [GitHub](https://github.com/naimurhamim) &middot; [LinkedIn](https://www.linkedin.com/in/md-naimur-rashid/)
