@@ -11,8 +11,10 @@ import '../providers/settings_provider.dart';
 import '../providers/update_provider.dart';
 import '../services/update_service.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/doc_actions.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/import_options_sheet.dart';
+import '../widgets/simple_button_group.dart';
 
 /// CamScanner-style Me tab housing local storage profile, Google Drive placeholder,
 /// scan/PDF preferences, migration, and GitHub version update checks.
@@ -122,6 +124,45 @@ class MeScreen extends StatelessWidget {
                   );
                 },
               ),
+              const Divider(height: AppSpacing.md),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: colors.textSecondary,
+                ),
+                title: const Text('Trash'),
+                subtitle: Text(
+                  '${docsProvider.trashedCount} deleted • Auto-deletes after 30 days',
+                  style: textTheme.bodySmall,
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (docsProvider.trashedCount > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(
+                          color: colors.primarySoft,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Text(
+                          '${docsProvider.trashedCount}',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
+                ),
+                onTap: () => unawaited(openTrashScreen(context)),
+              ),
             ],
           ),
         ),
@@ -209,12 +250,11 @@ class MeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
+              SimpleButtonGroup(
+                contrastActive: true,
+                items: [
                   for (final size in PdfPageSize.values)
-                    GlassPillButton(
+                    SimpleButtonItem(
                       label: size.label,
                       selected: settings.defaultPdfPageSize == size,
                       onTap: () => unawaited(
@@ -231,12 +271,11 @@ class MeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
+              SimpleButtonGroup(
+                contrastActive: true,
+                items: [
                   for (final q in PdfQuality.values)
-                    GlassPillButton(
+                    SimpleButtonItem(
                       label: q.label,
                       selected: settings.defaultPdfQuality == q,
                       onTap: () => unawaited(
@@ -264,12 +303,11 @@ class MeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
+              SimpleButtonGroup(
+                contrastActive: true,
+                items: [
                   for (final mode in ThemeMode.values)
-                    GlassPillButton(
+                    SimpleButtonItem(
                       label: switch (mode) {
                         ThemeMode.system => 'System',
                         ThemeMode.light => 'Light',

@@ -9,6 +9,7 @@ import '../models/scan_folder.dart';
 import '../providers/documents_provider.dart';
 import '../screens/document_detail_screen.dart';
 import '../screens/page_sign_screen.dart';
+import '../screens/trash_screen.dart';
 import '../screens/watermark_screen.dart';
 import '../theme/app_tokens.dart';
 import 'export_sheet.dart';
@@ -23,6 +24,13 @@ Future<void> openDocumentDetail(BuildContext context, ScanDocument doc) {
         onExportRequested: showExportSheet,
       ),
     ),
+  );
+}
+
+/// Opens [TrashScreen] showing recently deleted documents with 30-day retention.
+Future<void> openTrashScreen(BuildContext context) {
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(builder: (_) => const TrashScreen()),
   );
 }
 
@@ -212,6 +220,41 @@ Future<ScanFolder?> showCreateFolderDialog(
   return provider.createFolder(name);
 }
 
+Future<bool> _confirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  bool destructive = true,
+}) async {
+  final colors = context.appColors;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: destructive
+              ? FilledButton.styleFrom(
+                  backgroundColor: colors.danger,
+                  foregroundColor: Colors.white,
+                )
+              : null,
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+/// Confirms moving [docs] into 30-day Trash and offers one-tap Undo.
 Future<void> showConfirmDeleteDocsDialog(
   BuildContext context,
   List<ScanDocument> docs,
@@ -220,58 +263,89 @@ Future<void> showConfirmDeleteDocsDialog(
   final isSingle = docs.length == 1;
   final doc = docs.first;
   final message = isSingle
-      ? 'Delete "${doc.title}" and all ${doc.pages.length} page(s) permanently?'
-      : 'Delete ${docs.length} selected documents and all their pages permanently?';
+      ? 'Move "${doc.title}" to Trash? It will be permanently deleted after 30 days.'
+      : 'Move ${docs.length} selected documents to Trash? They will be permanently deleted after 30 days.';
 
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(isSingle ? 'Delete Document?' : 'Delete Documents?'),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Delete'),
-        ),
-      ],
+  final provider = context.read<DocumentsProvider>();
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final ok = await _confirmDialog(
+    context,
+    title: 'Move to Trash?',
+    message: message,
+    confirmLabel: 'Move to Trash',
+  );
+  if (!ok) return;
+
+  final ids = docs.map((d) => d.id).toList(growable: false);
+  await provider.deleteDocuments(ids);
+  messenger?.showSnackBar(
+    SnackBar(
+      content: const Text('Moved to Trash (30 days)'),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () => unawaited(provider.restoreDocuments(ids)),
+      ),
     ),
   );
-  if (ok == true && context.mounted) {
-    await context
-        .read<DocumentsProvider>()
-        .deleteDocuments(docs.map((d) => d.id));
-  }
+}
+
+/// Confirms permanently deleting [docs] from Trash (cannot be undone).
+Future<bool> showConfirmPermanentDeleteDialog(
+  BuildContext context,
+  List<ScanDocument> docs,
+) async {
+  if (docs.isEmpty) return false;
+  final isSingle = docs.length == 1;
+  final message = isSingle
+      ? 'Permanently delete "${docs.first.title}"? This cannot be undone.'
+      : 'Permanently delete ${docs.length} selected documents? This cannot be undone.';
+
+  final provider = context.read<DocumentsProvider>();
+  final ok = await _confirmDialog(
+    context,
+    title: isSingle ? 'Delete Forever?' : 'Delete Forever?',
+    message: message,
+    confirmLabel: 'Delete Forever',
+  );
+  if (!ok) return false;
+
+  await provider.permanentlyDeleteDocuments(docs.map((d) => d.id));
+  return true;
+}
+
+/// Confirms permanently deleting all items currently in Trash.
+Future<bool> showConfirmEmptyTrashDialog(BuildContext context) async {
+  final provider = context.read<DocumentsProvider>();
+  final count = provider.trashedCount;
+  if (count == 0) return false;
+
+  final ok = await _confirmDialog(
+    context,
+    title: 'Empty Trash?',
+    message:
+        'Permanently delete all $count item(s) in Trash? This cannot be undone.',
+    confirmLabel: 'Empty Trash',
+  );
+  if (!ok) return false;
+
+  await provider.emptyTrash();
+  return true;
 }
 
 Future<void> showConfirmDeleteFolderDialog(
   BuildContext context,
   ScanFolder folder,
 ) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Delete Folder?'),
-      content: Text(
+  final provider = context.read<DocumentsProvider>();
+  final ok = await _confirmDialog(
+    context,
+    title: 'Delete Folder?',
+    message:
         'Remove "${folder.name}"? Documents inside will stay safely in All.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+    confirmLabel: 'Delete',
   );
-  if (ok == true && context.mounted) {
-    await context.read<DocumentsProvider>().deleteFolder(folder.id);
+  if (ok) {
+    await provider.deleteFolder(folder.id);
   }
 }
 

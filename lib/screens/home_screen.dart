@@ -14,6 +14,7 @@ import '../widgets/export_sheet.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/import_options_sheet.dart';
 import '../widgets/quick_action_button.dart';
+import '../widgets/simple_button_group.dart';
 import 'camera_screen.dart';
 
 /// CamScanner-style Home tab with search, quick actions, and Recents list.
@@ -379,23 +380,22 @@ class _HomeSelectionHeader extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GlassPillButton(
-                    label: 'Move',
+              child: SimpleButtonGroup(
+                expand: false,
+                height: 36,
+                items: [
+                  SimpleButtonItem(
                     icon: Icons.drive_file_move_outlined,
+                    label: 'Move',
                     onTap: onMove,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  GlassPillButton(
-                    label: 'Delete',
+                  SimpleButtonItem(
                     icon: Icons.delete_outline_rounded,
-                    iconColor: colors.danger,
+                    label: 'Delete',
+                    destructive: true,
                     onTap: onDelete,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  GlassPillButton(
+                  SimpleButtonItem(
                     label: 'Done',
                     onTap: onDone,
                   ),

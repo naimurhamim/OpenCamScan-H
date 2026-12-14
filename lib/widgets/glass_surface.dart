@@ -42,7 +42,7 @@ class GlassBackdrop extends StatelessWidget {
                 child: _AmbientOrb(
                   size: 300,
                   color:
-                      colors.orbPrimary.withValues(alpha: dark ? 0.28 : 0.45),
+                      colors.orbPrimary.withValues(alpha: dark ? 0.12 : 0.45),
                 ),
               ),
               Positioned(
@@ -50,7 +50,7 @@ class GlassBackdrop extends StatelessWidget {
                 right: -110,
                 child: _AmbientOrb(
                   size: 300,
-                  color: colors.orbAccent.withValues(alpha: dark ? 0.14 : 0.18),
+                  color: colors.orbAccent.withValues(alpha: dark ? 0.06 : 0.18),
                 ),
               ),
               Positioned(
@@ -59,7 +59,7 @@ class GlassBackdrop extends StatelessWidget {
                 child: _AmbientOrb(
                   size: 290,
                   color:
-                      colors.orbPrimary.withValues(alpha: dark ? 0.22 : 0.36),
+                      colors.orbPrimary.withValues(alpha: dark ? 0.08 : 0.36),
                 ),
               ),
             ],
@@ -261,7 +261,7 @@ class GlassCircleButton extends StatelessWidget {
   }
 }
 
-/// Compact frosted pill button for actions and filter chips.
+/// Compact flat-bordered button for actions and filter options.
 class GlassPillButton extends StatelessWidget {
   const GlassPillButton({
     super.key,
@@ -281,38 +281,56 @@ class GlassPillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return GlassContainer(
-      borderRadius: AppRadius.pill,
-      blur: 0,
-      elevated: selected,
-      fillColor: selected ? colors.primarySoft : null,
-      borderColor: selected ? colors.primary : colors.glassBorder,
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(
-              icon,
-              size: 16,
-              color: iconColor ??
-                  (selected ? colors.primary : colors.textPrimary),
-            ),
-            const SizedBox(width: 6),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: selected ? colors.primary : colors.textPrimary,
-                    fontWeight: FontWeight.w600,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(AppRadius.sm);
+    final fill = dark
+        ? (selected ? const Color(0xFFF4F6FA) : const Color(0xFF0D1016))
+        : (selected ? const Color(0xFFF1F5F9) : Colors.white);
+    final borderColor = selected
+        ? (dark ? const Color(0xFFF4F6FA) : colors.border)
+        : colors.border;
+    final fg = (dark && selected) ? const Color(0xFF090C11) : colors.textPrimary;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: radius,
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: (dark && selected) ? fg : (iconColor ?? fg),
                   ),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: fg,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w600,
+                        ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

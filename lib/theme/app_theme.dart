@@ -26,7 +26,7 @@ abstract final class AppTheme {
       ),
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       textStyle: const TextStyle(
         fontFamily: fontFamily,
@@ -127,23 +127,23 @@ abstract final class AppTheme {
       chipTheme: base.chipTheme.copyWith(
         backgroundColor: colors.glassFill,
         selectedColor: colors.glassFillElevated,
-        side: BorderSide(color: colors.glassBorder),
+        side: BorderSide(color: colors.border),
         labelStyle: textTheme.labelMedium?.copyWith(
           color: colors.textPrimary,
           fontWeight: FontWeight.w600,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: colors.primary,
           foregroundColor: colors.onPrimary,
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 46),
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           textStyle: textTheme.labelLarge?.copyWith(
             fontWeight: FontWeight.w600,
@@ -152,12 +152,15 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          backgroundColor: colors.glassFill,
+          backgroundColor: brightness == Brightness.dark
+              ? const Color(0xFF0D1016)
+              : Colors.white,
           foregroundColor: colors.textPrimary,
-          minimumSize: const Size(48, 48),
-          side: BorderSide(color: colors.glassBorder),
+          minimumSize: const Size(48, 46),
+          elevation: 0,
+          side: BorderSide(color: colors.border),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           textStyle: textTheme.labelLarge?.copyWith(
             fontWeight: FontWeight.w600,
@@ -167,9 +170,9 @@ abstract final class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: colors.textPrimary,
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 44),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           textStyle: textTheme.labelLarge?.copyWith(
             fontWeight: FontWeight.w600,

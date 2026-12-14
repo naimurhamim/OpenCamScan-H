@@ -13,6 +13,7 @@ import '../widgets/doc_card.dart';
 import '../widgets/doc_list_tile.dart';
 import '../widgets/glass_surface.dart';
 import '../widgets/import_options_sheet.dart';
+import '../widgets/simple_button_group.dart';
 
 enum _FilesSortMode { dateDesc, nameAsc }
 
@@ -150,6 +151,18 @@ class _FilesScreenState extends State<FilesScreen> {
                         _setSelectedFolder(folder.id);
                       },
                     ),
+                  const Divider(height: AppSpacing.md),
+                  ListTile(
+                    leading: Icon(
+                      Icons.delete_outline_rounded,
+                      color: colors.danger,
+                    ),
+                    title: Text('Trash (${provider.trashedCount})'),
+                    onTap: () {
+                      Navigator.of(sheetCtx).pop();
+                      unawaited(openTrashScreen(context));
+                    },
+                  ),
                 ],
               ),
             ),
@@ -339,65 +352,84 @@ class _FilesScreenState extends State<FilesScreen> {
           ),
           child: Row(
             children: [
-              InkWell(
-                onTap: () => unawaited(_showFolderPickerSheet(provider)),
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        activeFolder == null
-                            ? 'All (${provider.documents.length})'
-                            : '${activeFolder.name} (${docs.length})',
-                        style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InkWell(
+                    onTap: () => unawaited(_showFolderPickerSheet(provider)),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              activeFolder == null
+                                  ? 'All (${provider.documents.length})'
+                                  : '${activeFolder.name} (${docs.length})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(Icons.arrow_drop_down_rounded, size: 22),
+                        ],
                       ),
-                      const SizedBox(width: 2),
-                      const Icon(Icons.arrow_drop_down_rounded, size: 22),
-                    ],
+                    ),
                   ),
                 ),
               ),
-              const Spacer(),
-              IconButton(
-                tooltip: _sortMode == _FilesSortMode.dateDesc
-                    ? 'Sorted by date (tap for name)'
-                    : 'Sorted by name (tap for date)',
-                icon: const Icon(Icons.swap_vert_rounded, size: 21),
-                onPressed: () {
-                  setState(() {
-                    _sortMode = _sortMode == _FilesSortMode.dateDesc
-                        ? _FilesSortMode.nameAsc
-                        : _FilesSortMode.dateDesc;
-                  });
-                },
+              const SizedBox(width: AppSpacing.sm),
+              SimpleBadgeButton(
+                icon: Icons.delete_outline_rounded,
+                label: 'Trash',
+                badgeCount:
+                    provider.trashedCount > 0 ? provider.trashedCount : null,
+                height: 36,
+                onTap: () => unawaited(openTrashScreen(context)),
               ),
-              IconButton(
-                tooltip: _isGridView ? 'List view' : 'Grid view',
-                icon: Icon(
-                  _isGridView
-                      ? Icons.view_list_rounded
-                      : Icons.grid_view_rounded,
-                  size: 21,
-                ),
-                onPressed: () => setState(() => _isGridView = !_isGridView),
-              ),
-              IconButton(
-                tooltip: isSelecting ? 'Done selecting' : 'Select multiple',
-                icon: Icon(
-                  Icons.checklist_rounded,
-                  size: 21,
-                  color: isSelecting ? colors.primary : null,
-                ),
-                onPressed: () {
-                  setState(() {
-                    _selectionMode = !isSelecting;
-                    if (!_selectionMode) _selectedIds.clear();
-                  });
-                },
+              const SizedBox(width: AppSpacing.xs),
+              SimpleButtonGroup(
+                expand: false,
+                height: 36,
+                items: [
+                  SimpleButtonItem(
+                    tooltip: _sortMode == _FilesSortMode.dateDesc
+                        ? 'Sorted by date (tap for name)'
+                        : 'Sorted by name (tap for date)',
+                    icon: Icons.swap_vert_rounded,
+                    onTap: () {
+                      setState(() {
+                        _sortMode = _sortMode == _FilesSortMode.dateDesc
+                            ? _FilesSortMode.nameAsc
+                            : _FilesSortMode.dateDesc;
+                      });
+                    },
+                  ),
+                  SimpleButtonItem(
+                    tooltip: _isGridView ? 'List view' : 'Grid view',
+                    icon: _isGridView
+                        ? Icons.view_list_rounded
+                        : Icons.grid_view_rounded,
+                    selected: _isGridView,
+                    onTap: () => setState(() => _isGridView = !_isGridView),
+                  ),
+                  SimpleButtonItem(
+                    tooltip: isSelecting ? 'Done selecting' : 'Select multiple',
+                    icon: Icons.checklist_rounded,
+                    selected: isSelecting,
+                    onTap: () {
+                      setState(() {
+                        _selectionMode = !isSelecting;
+                        if (!_selectionMode) _selectedIds.clear();
+                      });
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -414,55 +446,58 @@ class _FilesScreenState extends State<FilesScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  GlassPillButton(
+                  SimpleBadgeButton(
                     label: '${_selectedIds.length} selected',
-                    selected: true,
+                    height: 36,
                     onTap: () {},
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  GlassPillButton(
-                    label: _selectedIds.length == docs.length && docs.isNotEmpty
-                        ? 'Clear'
-                        : 'Select All',
-                    onTap: () {
-                      setState(() {
-                        if (_selectedIds.length == docs.length) {
-                          _selectedIds.clear();
-                        } else {
-                          _selectedIds.addAll(docs.map((d) => d.id));
-                        }
-                      });
-                    },
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  GlassPillButton(
-                    label: 'Move',
-                    icon: Icons.drive_file_move_outlined,
-                    onTap: _selectedIds.isEmpty
-                        ? () {}
-                        : () => unawaited(
-                              showMoveToFolderSheet(context, _selectedIds),
-                            ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  GlassPillButton(
-                    label: 'Delete',
-                    icon: Icons.delete_outline_rounded,
-                    iconColor: colors.danger,
-                    onTap: _selectedIds.isEmpty
-                        ? () {}
-                        : () async {
-                            final chosen = docs
-                                .where((d) => _selectedIds.contains(d.id))
-                                .toList(growable: false);
-                            await showConfirmDeleteDocsDialog(context, chosen);
-                            if (mounted) {
-                              setState(() {
-                                _selectedIds.clear();
-                                _selectionMode = false;
-                              });
+                  SimpleButtonGroup(
+                    expand: false,
+                    height: 36,
+                    items: [
+                      SimpleButtonItem(
+                        label:
+                            _selectedIds.length == docs.length && docs.isNotEmpty
+                                ? 'Clear'
+                                : 'Select All',
+                        onTap: () {
+                          setState(() {
+                            if (_selectedIds.length == docs.length) {
+                              _selectedIds.clear();
+                            } else {
+                              _selectedIds.addAll(docs.map((d) => d.id));
                             }
-                          },
+                          });
+                        },
+                      ),
+                      SimpleButtonItem(
+                        icon: Icons.drive_file_move_outlined,
+                        label: 'Move',
+                        enabled: _selectedIds.isNotEmpty,
+                        onTap: () => unawaited(
+                          showMoveToFolderSheet(context, _selectedIds),
+                        ),
+                      ),
+                      SimpleButtonItem(
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Delete',
+                        destructive: true,
+                        enabled: _selectedIds.isNotEmpty,
+                        onTap: () async {
+                          final chosen = docs
+                              .where((d) => _selectedIds.contains(d.id))
+                              .toList(growable: false);
+                          await showConfirmDeleteDocsDialog(context, chosen);
+                          if (mounted) {
+                            setState(() {
+                              _selectedIds.clear();
+                              _selectionMode = false;
+                            });
+                          }
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -682,29 +717,43 @@ class _QuickFolderActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassContainer(
-      elevated: true,
-      borderRadius: AppRadius.md,
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.md,
+    final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(AppRadius.sm);
+    return Container(
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF0D1016) : Colors.white,
+        borderRadius: radius,
+        border: Border.all(color: colors.border, width: 1),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 22, color: tintColor),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.appColors.textPrimary,
-                  fontWeight: FontWeight.w600,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 22, color: tintColor),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

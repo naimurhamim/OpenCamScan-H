@@ -28,13 +28,25 @@ class DocumentsProvider extends ChangeNotifier {
   Future<void> _writeChain = Future.value();
   Future<void> _folderWriteChain = Future.value();
 
-  List<ScanDocument> get documents => List.unmodifiable(_documents);
+  List<ScanDocument> get documents =>
+      List.unmodifiable(_documents.where((d) => !d.isTrashed));
+
+  List<ScanDocument> get trashedDocuments {
+    final trashed = _documents.where((d) => d.isTrashed).toList()
+      ..sort((a, b) => b.deletedAt!.compareTo(a.deletedAt!));
+    return List.unmodifiable(trashed);
+  }
+
+  int get trashedCount => _documents.where((d) => d.isTrashed).length;
   List<ScanFolder> get folders => List.unmodifiable(_folders);
   bool get loading => _loading;
 
-  ScanDocument? findById(String id) {
+  ScanDocument? findById(String id, {bool includeTrashed = false}) {
     for (final doc in _documents) {
-      if (doc.id == id) return doc;
+      if (doc.id == id) {
+        if (!includeTrashed && doc.isTrashed) return null;
+        return doc;
+      }
     }
     return null;
   }
@@ -48,10 +60,12 @@ class DocumentsProvider extends ChangeNotifier {
   }
 
   int countDocumentsInFolder(String? folderId) {
-    if (folderId == null) return _documents.length;
+    if (folderId == null) {
+      return _documents.where((d) => !d.isTrashed).length;
+    }
     var count = 0;
     for (final doc in _documents) {
-      if (doc.folderId == folderId) count++;
+      if (!doc.isTrashed && doc.folderId == folderId) count++;
     }
     return count;
   }
@@ -67,6 +81,7 @@ class DocumentsProvider extends ChangeNotifier {
     ]);
     _documents = results[0] as List<ScanDocument>;
     _folders = results[1] as List<ScanFolder>;
+    await purgeExpiredTrash(notify: false);
     _loading = false;
     notifyListeners();
   }
@@ -164,7 +179,69 @@ class DocumentsProvider extends ChangeNotifier {
 
   Future<void> deleteDocument(String docId) => deleteDocuments([docId]);
 
-  Future<void> deleteDocuments(Iterable<String> docIds) async {
+  /// Soft-deletes documents into the 30-day Trash bin without deleting files yet.
+  Future<void> deleteDocuments(
+    Iterable<String> docIds, {
+    DateTime? now,
+  }) async {
+    final idSet = docIds.toSet();
+    if (idSet.isEmpty) return;
+
+    final deletedAt = now ?? DateTime.now();
+    var changed = false;
+    _documents = [
+      for (final doc in _documents)
+        if (idSet.contains(doc.id) && !doc.isTrashed)
+          () {
+            changed = true;
+            return doc.copyWith(deletedAt: deletedAt);
+          }()
+        else
+          doc,
+    ];
+    if (!changed) return;
+
+    notifyListeners();
+    await _persistIndex();
+  }
+
+  Future<void> restoreDocument(String docId) => restoreDocuments([docId]);
+
+  /// Restores trashed documents back to the active library, clearing stale folder links.
+  Future<void> restoreDocuments(Iterable<String> docIds) async {
+    final idSet = docIds.toSet();
+    if (idSet.isEmpty) return;
+
+    var changed = false;
+    _documents = [
+      for (final doc in _documents)
+        if (idSet.contains(doc.id) && doc.isTrashed)
+          () {
+            changed = true;
+            final keepFolder =
+                doc.folderId != null && findFolderById(doc.folderId) != null;
+            return doc.copyWith(
+              clearDeletedAt: true,
+              clearFolder: !keepFolder,
+            );
+          }()
+        else
+          doc,
+    ];
+    if (!changed) return;
+
+    notifyListeners();
+    await _persistIndex();
+  }
+
+  Future<void> permanentlyDeleteDocument(String docId) =>
+      permanentlyDeleteDocuments([docId]);
+
+  /// Permanently removes documents from index, image cache, and disk storage.
+  Future<void> permanentlyDeleteDocuments(
+    Iterable<String> docIds, {
+    bool notify = true,
+  }) async {
     final idSet = docIds.toSet();
     if (idSet.isEmpty) return;
 
@@ -180,7 +257,7 @@ class DocumentsProvider extends ChangeNotifier {
     if (removed.isEmpty) return;
 
     _documents = remaining;
-    notifyListeners();
+    if (notify) notifyListeners();
 
     for (final doc in removed) {
       await _storage.evictImagePaths(
@@ -189,6 +266,25 @@ class DocumentsProvider extends ChangeNotifier {
       await _storage.deleteDocumentFolder(doc.id);
     }
     await _persistIndex();
+  }
+
+  Future<void> emptyTrash() {
+    final ids = _documents
+        .where((d) => d.isTrashed)
+        .map((d) => d.id)
+        .toList(growable: false);
+    return permanentlyDeleteDocuments(ids);
+  }
+
+  /// Removes all trashed documents that have reached or exceeded the 30-day retention limit.
+  Future<int> purgeExpiredTrash({DateTime? now, bool notify = true}) async {
+    final expiredIds = _documents
+        .where((d) => d.isExpiredInTrash(now: now))
+        .map((d) => d.id)
+        .toList(growable: false);
+    if (expiredIds.isEmpty) return 0;
+    await permanentlyDeleteDocuments(expiredIds, notify: notify);
+    return expiredIds.length;
   }
 
   Future<ScanFolder?> createFolder(String name) async {

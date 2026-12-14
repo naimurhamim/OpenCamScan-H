@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../models/scan_document.dart';
 import '../theme/app_tokens.dart';
 import 'glass_surface.dart';
+import 'simple_button_group.dart';
 
 /// CamScanner-style frosted glass document row with thumbnail, metadata,
 /// selection checkbox, and optional quick action buttons for the top item.
@@ -190,88 +191,28 @@ class DocListTile extends StatelessWidget {
           ),
           if (showQuickActions) ...[
             const SizedBox(height: AppSpacing.md),
-            const Divider(height: 1),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: _QuickChipButton(
-                    icon: Icons.share_outlined,
-                    label: 'Share',
-                    onTap: onQuickShare ?? onMore,
-                  ),
+            SimpleButtonGroup(
+              height: 36,
+              items: [
+                SimpleButtonItem(
+                  icon: Icons.share_outlined,
+                  label: 'Share',
+                  onTap: onQuickShare ?? onMore,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _QuickChipButton(
-                    icon: Icons.picture_as_pdf_outlined,
-                    label: 'Export PDF',
-                    accentColor: colors.primary,
-                    onTap: onQuickExportPdf ?? onMore,
-                  ),
+                SimpleButtonItem(
+                  icon: Icons.picture_as_pdf_outlined,
+                  label: 'Export PDF',
+                  onTap: onQuickExportPdf ?? onMore,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _QuickChipButton(
-                    icon: Icons.visibility_outlined,
-                    label: 'View',
-                    onTap: onQuickView ?? onTap,
-                  ),
+                SimpleButtonItem(
+                  icon: Icons.visibility_outlined,
+                  label: 'View',
+                  onTap: onQuickView ?? onTap,
                 ),
               ],
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _QuickChipButton extends StatelessWidget {
-  const _QuickChipButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.accentColor,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? accentColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final fg = accentColor ?? colors.textPrimary;
-    return Material(
-      color: colors.surfaceSubtle,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: fg),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
