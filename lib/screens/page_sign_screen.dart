@@ -134,6 +134,32 @@ class _PageSignScreenState extends State<PageSignScreen> {
   }
 
   Future<void> _deleteSavedSignature(String path) async {
+    final colors = context.appColors;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Signature?'),
+        content: const Text(
+          'Permanently remove this saved signature from your device?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
     await _sigService.deleteSignature(path);
     final sigs = await _sigService.listSignatures();
     if (!mounted) return;

@@ -244,15 +244,22 @@ class _HomeScreenState extends State<HomeScreen> {
           child: selecting
               ? _HomeSelectionHeader(
                   count: _selectedIds.length,
-                  onMove: () => unawaited(
-                    showMoveToFolderSheet(context, _selectedIds),
-                  ),
+                  onMove: () async {
+                    final moved =
+                        await showMoveToFolderSheet(context, _selectedIds);
+                    if (moved && mounted) {
+                      setState(() => _selectedIds.clear());
+                    }
+                  },
                   onDelete: () async {
                     final selectedDocs = docs
                         .where((d) => _selectedIds.contains(d.id))
                         .toList(growable: false);
-                    await showConfirmDeleteDocsDialog(context, selectedDocs);
-                    if (mounted) setState(() => _selectedIds.clear());
+                    final deleted =
+                        await showConfirmDeleteDocsDialog(context, selectedDocs);
+                    if (deleted && mounted) {
+                      setState(() => _selectedIds.clear());
+                    }
                   },
                   onDone: () => setState(() => _selectedIds.clear()),
                 )

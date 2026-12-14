@@ -255,11 +255,12 @@ Future<bool> _confirmDialog(
 }
 
 /// Confirms moving [docs] into 30-day Trash and offers one-tap Undo.
-Future<void> showConfirmDeleteDocsDialog(
+/// Returns `true` if the user confirmed moving the documents to Trash.
+Future<bool> showConfirmDeleteDocsDialog(
   BuildContext context,
   List<ScanDocument> docs,
 ) async {
-  if (docs.isEmpty) return;
+  if (docs.isEmpty) return false;
   final isSingle = docs.length == 1;
   final doc = docs.first;
   final message = isSingle
@@ -274,7 +275,7 @@ Future<void> showConfirmDeleteDocsDialog(
     message: message,
     confirmLabel: 'Move to Trash',
   );
-  if (!ok) return;
+  if (!ok) return false;
 
   final ids = docs.map((d) => d.id).toList(growable: false);
   await provider.deleteDocuments(ids);
@@ -287,6 +288,7 @@ Future<void> showConfirmDeleteDocsDialog(
       ),
     ),
   );
+  return true;
 }
 
 /// Confirms permanently deleting [docs] from Trash (cannot be undone).
@@ -332,7 +334,8 @@ Future<bool> showConfirmEmptyTrashDialog(BuildContext context) async {
   return true;
 }
 
-Future<void> showConfirmDeleteFolderDialog(
+/// Confirms deleting [folder], preserving documents inside Root. Returns `true` if deleted.
+Future<bool> showConfirmDeleteFolderDialog(
   BuildContext context,
   ScanFolder folder,
 ) async {
@@ -344,20 +347,24 @@ Future<void> showConfirmDeleteFolderDialog(
         'Remove "${folder.name}"? Documents inside will stay safely in All.',
     confirmLabel: 'Delete',
   );
-  if (ok) {
-    await provider.deleteFolder(folder.id);
-  }
+  if (!ok) return false;
+  await provider.deleteFolder(folder.id);
+  return true;
 }
 
 /// Bottom sheet letting the user move one or more documents into a folder or back to All.
-Future<void> showMoveToFolderSheet(
+/// Returns `true` if the documents were moved to a selected destination.
+Future<bool> showMoveToFolderSheet(
   BuildContext context,
   Iterable<String> docIds,
-) {
+) async {
   final idList = docIds.toList(growable: false);
-  if (idList.isEmpty) return Future.value();
+  if (idList.isEmpty) return false;
 
-  return showModalBottomSheet<void>(
+  final provider = context.read<DocumentsProvider>();
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final target =
+      await showModalBottomSheet<({String? folderId, String targetName})>(
     context: context,
     builder: (sheetCtx) {
       final folders = sheetCtx.watch<DocumentsProvider>().folders;
@@ -394,14 +401,9 @@ Future<void> showMoveToFolderSheet(
                     color: colors.textPrimary,
                   ),
                   title: const Text('Root (All Documents)'),
-                  onTap: () {
-                    Navigator.of(sheetCtx).pop();
-                    unawaited(
-                      context
-                          .read<DocumentsProvider>()
-                          .moveDocumentsToFolder(idList, null),
-                    );
-                  },
+                  onTap: () => Navigator.of(sheetCtx).pop(
+                    (folderId: null, targetName: 'All Documents'),
+                  ),
                 ),
                 for (final folder in folders)
                   ListTile(
@@ -410,14 +412,9 @@ Future<void> showMoveToFolderSheet(
                       color: colors.textPrimary,
                     ),
                     title: Text(folder.name),
-                    onTap: () {
-                      Navigator.of(sheetCtx).pop();
-                      unawaited(
-                        context
-                            .read<DocumentsProvider>()
-                            .moveDocumentsToFolder(idList, folder.id),
-                      );
-                    },
+                    onTap: () => Navigator.of(sheetCtx).pop(
+                      (folderId: folder.id, targetName: folder.name),
+                    ),
                   ),
                 const Divider(height: 1),
                 ListTile(
@@ -429,12 +426,9 @@ Future<void> showMoveToFolderSheet(
                   onTap: () async {
                     final created = await showCreateFolderDialog(sheetCtx);
                     if (created != null && sheetCtx.mounted) {
-                      Navigator.of(sheetCtx).pop();
-                      if (context.mounted) {
-                        await context
-                            .read<DocumentsProvider>()
-                            .moveDocumentsToFolder(idList, created.id);
-                      }
+                      Navigator.of(sheetCtx).pop(
+                        (folderId: created.id, targetName: created.name),
+                      );
                     }
                   },
                 ),
@@ -445,6 +439,17 @@ Future<void> showMoveToFolderSheet(
       );
     },
   );
+  if (target == null) return false;
+
+  await provider.moveDocumentsToFolder(idList, target.folderId);
+  messenger?.showSnackBar(
+    SnackBar(
+      content: Text(
+        'Moved ${idList.length == 1 ? '1 document' : '${idList.length} documents'} to "${target.targetName}"',
+      ),
+    ),
+  );
+  return true;
 }
 
 /// Reusable picker for selecting a non-empty local document.

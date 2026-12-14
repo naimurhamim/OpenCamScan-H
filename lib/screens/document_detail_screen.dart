@@ -250,13 +250,10 @@ class DocumentDetailScreen extends StatelessWidget {
                     GlassPillButton(
                       label: 'Export',
                       icon: Icons.ios_share_rounded,
-                      onTap: doc.pages.isEmpty
-                          ? () {}
-                          : () {
-                              final handler =
-                                  onExportRequested ?? showExportSheet;
-                              unawaited(handler(context, doc));
-                            },
+                      onTap: () {
+                        final handler = onExportRequested ?? showExportSheet;
+                        unawaited(handler(context, doc));
+                      },
                     ),
                   ],
                 ),

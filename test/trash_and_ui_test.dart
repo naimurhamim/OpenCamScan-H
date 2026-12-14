@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opencamscan/app.dart';
 import 'package:opencamscan/models/scan_document.dart';
+import 'package:opencamscan/models/scan_folder.dart';
 import 'package:opencamscan/providers/documents_provider.dart';
 import 'package:opencamscan/scanner/opencv_engine.dart';
 import 'package:opencamscan/screens/trash_screen.dart';
@@ -11,6 +12,7 @@ import 'package:opencamscan/services/storage_service.dart';
 import 'package:opencamscan/theme/app_theme.dart';
 import 'package:opencamscan/theme/app_tokens.dart';
 import 'package:opencamscan/widgets/doc_actions.dart';
+import 'package:opencamscan/widgets/doc_card.dart';
 import 'package:opencamscan/widgets/quick_action_button.dart';
 import 'package:opencamscan/widgets/simple_button_group.dart';
 import 'package:provider/provider.dart';
@@ -450,5 +452,118 @@ void main() {
     final decoration = frame.decoration! as BoxDecoration;
     expect(decoration.shape, BoxShape.rectangle);
     expect(decoration.borderRadius, BorderRadius.circular(12));
+  });
+
+  testWidgets('FilesScreen Move auto-clears selection, Cancel preserves it, and GridView shows checkbox', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final tmpRoot = await tester.runAsync(
+      () => Directory.systemTemp.createTemp('opencamscan_move_sel_'),
+    );
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        if (tmpRoot != null && tmpRoot.existsSync()) {
+          await tmpRoot.delete(recursive: true);
+        }
+      });
+    });
+
+    final storage = StorageService(rootProvider: () async => tmpRoot!);
+    final now = DateTime.now();
+    await tester.runAsync(() async {
+      await storage.saveFolders([
+        ScanFolder(id: 'fld-1', name: 'Receipts', createdAt: now),
+      ]);
+      await storage.saveDocuments([
+        ScanDocument(
+          id: 'doc-mv-1',
+          title: 'Gas Bill',
+          createdAt: now,
+          updatedAt: now,
+          pages: const [],
+        ),
+      ]);
+    });
+
+    await tester.pumpWidget(
+      OpenCamScanApp(
+        skipSplash: true,
+        storageService: storage,
+        autoCheckUpdates: false,
+      ),
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      if (find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Files'));
+    await tester.pumpAndSettle();
+
+    // Enter multi-select and select the document.
+    await tester.tap(find.byTooltip('Select multiple'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select All'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    // Move to 'Receipts' folder -> selection auto-clears cleanly and shows SnackBar.
+    await tester.tap(find.text('Move'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Receipts'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 25; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      if (find.text('1 selected').evaluate().isEmpty) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 selected'), findsNothing);
+    expect(find.text('0 selected'), findsNothing);
+    expect(find.text('Moved 1 document to "Receipts"'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // Re-enter selection, tap Delete -> Cancel preserves selection.
+    await tester.tap(find.byTooltip('Select multiple'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select All'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    // Switch to Grid view while selecting -> DocCard displays selection checkmark.
+    await tester.tap(find.byTooltip('Grid view'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(DocCard),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+      findsOneWidget,
+    );
   });
 }

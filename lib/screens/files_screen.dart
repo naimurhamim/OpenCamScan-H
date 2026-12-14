@@ -215,8 +215,13 @@ class _FilesScreenState extends State<FilesScreen> {
                     ),
                     onTap: () async {
                       Navigator.of(sheetCtx).pop();
-                      await showConfirmDeleteFolderDialog(context, folder);
-                      if (_selectedFolderId == folder.id && mounted) {
+                      final deleted = await showConfirmDeleteFolderDialog(
+                        context,
+                        folder,
+                      );
+                      if (deleted &&
+                          _selectedFolderId == folder.id &&
+                          mounted) {
                         _setSelectedFolder(null);
                       }
                     },
@@ -274,10 +279,15 @@ class _FilesScreenState extends State<FilesScreen> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
               ],
-              Text(
-                activeFolder?.name ?? 'Files',
-                style: textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: Text(
+                  activeFolder?.name ?? 'Files',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -478,9 +488,18 @@ class _FilesScreenState extends State<FilesScreen> {
                         icon: Icons.drive_file_move_outlined,
                         label: 'Move',
                         enabled: _selectedIds.isNotEmpty,
-                        onTap: () => unawaited(
-                          showMoveToFolderSheet(context, _selectedIds),
-                        ),
+                        onTap: () async {
+                          final moved = await showMoveToFolderSheet(
+                            context,
+                            _selectedIds,
+                          );
+                          if (moved && mounted) {
+                            setState(() {
+                              _selectedIds.clear();
+                              _selectionMode = false;
+                            });
+                          }
+                        },
                       ),
                       SimpleButtonItem(
                         icon: Icons.delete_outline_rounded,
@@ -491,8 +510,11 @@ class _FilesScreenState extends State<FilesScreen> {
                           final chosen = docs
                               .where((d) => _selectedIds.contains(d.id))
                               .toList(growable: false);
-                          await showConfirmDeleteDocsDialog(context, chosen);
-                          if (mounted) {
+                          final deleted = await showConfirmDeleteDocsDialog(
+                            context,
+                            chosen,
+                          );
+                          if (deleted && mounted) {
                             setState(() {
                               _selectedIds.clear();
                               _selectionMode = false;
@@ -651,6 +673,8 @@ class _FilesScreenState extends State<FilesScreen> {
                                   final doc = docs[index];
                                   return DocCard(
                                     document: doc,
+                                    selected: _selectedIds.contains(doc.id),
+                                    showSelectionCheckbox: isSelecting,
                                     onTap: isSelecting
                                         ? () => _toggleDocSelection(doc.id)
                                         : () => unawaited(

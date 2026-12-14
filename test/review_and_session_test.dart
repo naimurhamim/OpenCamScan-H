@@ -385,9 +385,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Statistics Notes'), findsOneWidget);
 
-      // Delete active page 1 -> leaves 1/1.
+      // Delete active page 1 via confirmation dialog -> leaves 1/1.
       await tester.tap(find.byTooltip('Delete page'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text('Delete Page?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
       expect(find.text('1/1'), findsOneWidget);
 
       // Save document using checkmark button.

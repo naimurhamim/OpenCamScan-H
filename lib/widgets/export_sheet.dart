@@ -13,6 +13,7 @@ import '../providers/settings_provider.dart';
 import '../services/pdf_service.dart';
 import '../theme/app_tokens.dart';
 import 'glass_surface.dart';
+import 'simple_button_group.dart';
 
 enum ExportFormat { pdf, jpg }
 
@@ -238,18 +239,18 @@ class _ExportSheetState extends State<ExportSheet> {
               const SizedBox(height: AppSpacing.md),
               Text('Format', style: textTheme.labelMedium),
               const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  GlassPillButton(
-                    label: 'PDF',
+              SimpleButtonGroup(
+                contrastActive: true,
+                items: [
+                  SimpleButtonItem(
                     icon: Icons.picture_as_pdf_rounded,
+                    label: 'PDF',
                     selected: _format == ExportFormat.pdf,
                     onTap: () => setState(() => _format = ExportFormat.pdf),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  GlassPillButton(
-                    label: 'JPG Images',
+                  SimpleButtonItem(
                     icon: Icons.image_rounded,
+                    label: 'JPG Images',
                     selected: _format == ExportFormat.jpg,
                     onTap: () => setState(() => _format = ExportFormat.jpg),
                   ),
@@ -259,12 +260,11 @@ class _ExportSheetState extends State<ExportSheet> {
                 const SizedBox(height: AppSpacing.md),
                 Text('Page Size', style: textTheme.labelMedium),
                 const SizedBox(height: AppSpacing.xs),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: [
+                SimpleButtonGroup(
+                  contrastActive: true,
+                  items: [
                     for (final size in PdfPageSize.values)
-                      GlassPillButton(
+                      SimpleButtonItem(
                         label: size.label,
                         selected: _pageSize == size,
                         onTap: () => setState(() => _pageSize = size),
@@ -275,12 +275,11 @@ class _ExportSheetState extends State<ExportSheet> {
               const SizedBox(height: AppSpacing.md),
               Text('Quality', style: textTheme.labelMedium),
               const SizedBox(height: AppSpacing.xs),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
+              SimpleButtonGroup(
+                contrastActive: true,
+                items: [
                   for (final q in PdfQuality.values)
-                    GlassPillButton(
+                    SimpleButtonItem(
                       label: q.label,
                       selected: _quality == q,
                       onTap: () => setState(() => _quality = q),

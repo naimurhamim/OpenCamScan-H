@@ -148,25 +148,36 @@ class _ReviewScreenState extends State<ReviewScreen> {
     ScanSessionProvider session,
     StagedScanPage page,
   ) async {
-    if (session.pages.length == 1) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Discard Page?'),
-          content: const Text('Remove this page and return to camera?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Discard'),
-            ),
-          ],
+    final isLastPage = session.pages.length == 1;
+    final colors = context.appColors;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isLastPage ? 'Discard Page?' : 'Delete Page?'),
+        content: Text(
+          isLastPage
+              ? 'Remove this page and return to camera?'
+              : 'Remove page ${_currentIndex + 1} from this scan?',
         ),
-      );
-      if (ok != true || !mounted) return;
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(isLastPage ? 'Discard' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    if (isLastPage) {
       session.removePage(page.id);
       Navigator.of(context).pop(null);
       return;
@@ -186,12 +197,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
       if (_pageController.hasClients && nextLen > 0) {
         _pageController.jumpToPage(_currentIndex);
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Page removed'),
-          duration: Duration(milliseconds: 1200),
-        ),
-      );
     }
   }
 

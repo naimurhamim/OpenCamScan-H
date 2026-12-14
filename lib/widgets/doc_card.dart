@@ -14,15 +14,22 @@ class DocCard extends StatelessWidget {
     required this.document,
     required this.onTap,
     required this.onMore,
+    this.selected = false,
+    this.showSelectionCheckbox = false,
   });
 
   final ScanDocument document;
   final VoidCallback onTap;
   final VoidCallback onMore;
+  final bool selected;
+  final bool showSelectionCheckbox;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final checkFill = dark ? const Color(0xFFF4F6FA) : const Color(0xFF14171F);
+    final checkFg = dark ? const Color(0xFF090C11) : Colors.white;
     final textTheme = Theme.of(context).textTheme;
     final cover = document.coverThumbPath;
     final hasCover = cover != null && File(cover).existsSync();
@@ -31,6 +38,8 @@ class DocCard extends StatelessWidget {
     return GlassContainer(
       elevated: true,
       borderRadius: AppRadius.lg,
+      borderColor: selected ? colors.textPrimary : null,
+      fillColor: selected ? colors.surfaceSubtle : null,
       onTap: onTap,
       onLongPress: onMore,
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -59,6 +68,33 @@ class DocCard extends StatelessWidget {
                         Icons.description_outlined,
                         size: 40,
                         color: colors.textSecondary,
+                      ),
+                    ),
+                  if (showSelectionCheckbox || selected)
+                    Positioned(
+                      top: AppSpacing.xs,
+                      left: AppSpacing.xs,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? checkFill
+                              : const Color(0x73000000),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: selected ? checkFill : Colors.white,
+                            width: 1.6,
+                          ),
+                        ),
+                        child: selected
+                            ? Icon(
+                                Icons.check_rounded,
+                                size: 15,
+                                color: checkFg,
+                              )
+                            : null,
                       ),
                     ),
                   Positioned(
