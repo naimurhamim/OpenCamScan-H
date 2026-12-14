@@ -147,7 +147,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: QuickToolTile(
                         icon: Icons.document_scanner_rounded,
                         label: 'Smart Scan',
-                        tintColor: colors.primary,
                         circleSize: 44,
                         onTap: () => unawaited(
                           ScanFlow.startCameraScan(
@@ -162,7 +161,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: QuickToolTile(
                         icon: Icons.burst_mode_rounded,
                         label: 'Batch Scan',
-                        tintColor: colors.coral,
                         circleSize: 44,
                         onTap: () => unawaited(
                           ScanFlow.startCameraScan(
@@ -177,7 +175,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: QuickToolTile(
                         icon: Icons.photo_library_rounded,
                         label: 'Import Images',
-                        tintColor: colors.success,
                         circleSize: 44,
                         onTap: () =>
                             unawaited(ScanFlow.startGalleryImport(context)),
@@ -187,7 +184,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: QuickToolTile(
                         icon: Icons.drive_folder_upload_rounded,
                         label: 'Import Files',
-                        tintColor: colors.warning,
                         circleSize: 44,
                         onTap: () =>
                             unawaited(runBulkImportWithProgress(context)),
@@ -203,7 +199,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: QuickToolTile(
                         icon: Icons.badge_rounded,
                         label: 'ID Cards',
-                        tintColor: colors.sunny,
                         circleSize: 44,
                         onTap: () =>
                             unawaited(ScanFlow.startIdCardScan(context)),
@@ -213,7 +208,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: QuickToolTile(
                         icon: Icons.draw_rounded,
                         label: 'Sign',
-                        tintColor: colors.primary,
                         circleSize: 44,
                         onTap: () => unawaited(launchSignTool(context)),
                       ),
@@ -222,7 +216,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: QuickToolTile(
                         icon: Icons.branding_watermark_rounded,
                         label: 'Watermark',
-                        tintColor: colors.coral,
                         circleSize: 44,
                         onTap: () => unawaited(launchWatermarkTool(context)),
                       ),
@@ -231,7 +224,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: QuickToolTile(
                         icon: Icons.grid_view_rounded,
                         label: 'All',
-                        tintColor: colors.success,
                         circleSize: 44,
                         onTap: () => widget.onOpenTools?.call(),
                       ),
@@ -371,7 +363,7 @@ class _HomeSelectionHeader extends StatelessWidget {
           '$count selected',
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: colors.primary,
+                color: colors.textPrimary,
               ),
         ),
         const SizedBox(width: AppSpacing.sm),
@@ -437,9 +429,9 @@ class _EmptyLibraryState extends StatelessWidget {
               height: 220,
               child: CustomPaint(
                 painter: _GeometricDecorPainter(
-                  primary: colors.primary,
-                  coral: colors.coral,
-                  sunny: colors.sunny,
+                  primary: colors.textSecondary,
+                  coral: colors.textSecondary,
+                  sunny: colors.border,
                 ),
               ),
             ),
@@ -454,7 +446,7 @@ class _EmptyLibraryState extends StatelessWidget {
                         ? Icons.search_off_rounded
                         : Icons.document_scanner_rounded,
                     size: 46,
-                    color: colors.primary,
+                    color: colors.textPrimary,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(

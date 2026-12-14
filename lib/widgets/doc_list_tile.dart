@@ -39,7 +39,10 @@ class DocListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
+    final checkFill = dark ? const Color(0xFFF4F6FA) : const Color(0xFF14171F);
+    final checkFg = dark ? const Color(0xFF090C11) : Colors.white;
     final cover = document.coverThumbPath;
     final hasCover = cover != null && File(cover).existsSync();
     final formattedDate =
@@ -139,7 +142,7 @@ class DocListTile extends StatelessWidget {
                             Icon(
                               Icons.folder_outlined,
                               size: 12,
-                              color: colors.primary,
+                              color: colors.textSecondary,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -170,10 +173,10 @@ class DocListTile extends StatelessWidget {
                     width: 22,
                     height: 22,
                     decoration: BoxDecoration(
-                      color: selected ? colors.primary : Colors.transparent,
+                      color: selected ? checkFill : Colors.transparent,
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: selected ? colors.primary : colors.border,
+                        color: selected ? checkFill : colors.border,
                         width: 1.6,
                       ),
                     ),
@@ -181,7 +184,7 @@ class DocListTile extends StatelessWidget {
                         ? Icon(
                             Icons.check_rounded,
                             size: 15,
-                            color: colors.onPrimary,
+                            color: checkFg,
                           )
                         : null,
                   ),

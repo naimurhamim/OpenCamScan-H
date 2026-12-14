@@ -26,6 +26,11 @@ class MeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final contrastBg = dark ? const Color(0xFFF4F6FA) : const Color(0xFF14171F);
+    final contrastFg = dark ? const Color(0xFF090C11) : Colors.white;
+    final neutralBoxFill =
+        dark ? const Color(0xFF141820) : const Color(0xFFF5F7FA);
     final textTheme = Theme.of(context).textTheme;
     final settings = context.watch<SettingsProvider>();
     final docsProvider = context.watch<DocumentsProvider>();
@@ -91,7 +96,7 @@ class MeScreen extends StatelessWidget {
               const Divider(height: AppSpacing.xl),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.cloud_outlined, color: colors.primary),
+                leading: Icon(Icons.cloud_outlined, color: colors.textPrimary),
                 title: const Text('Google Drive Backup'),
                 subtitle: Text(
                   'Per-account Gmail Drive storage',
@@ -103,13 +108,14 @@ class MeScreen extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: colors.primarySoft,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    color: neutralBoxFill,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: colors.border),
                   ),
                   child: Text(
                     'Coming Soon',
                     style: textTheme.labelSmall?.copyWith(
-                      color: colors.primary,
+                      color: colors.textSecondary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -129,7 +135,7 @@ class MeScreen extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   Icons.delete_outline_rounded,
-                  color: colors.textSecondary,
+                  color: colors.textPrimary,
                 ),
                 title: const Text('Trash'),
                 subtitle: Text(
@@ -147,13 +153,16 @@ class MeScreen extends StatelessWidget {
                         ),
                         margin: const EdgeInsets.only(right: 6),
                         decoration: BoxDecoration(
-                          color: colors.primarySoft,
+                          color: dark
+                              ? const Color(0xFF1C222E)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(AppRadius.sm),
+                          border: Border.all(color: colors.border),
                         ),
                         child: Text(
                           '${docsProvider.trashedCount}',
                           style: textTheme.labelSmall?.copyWith(
-                            color: colors.primary,
+                            color: colors.textPrimary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -321,7 +330,10 @@ class MeScreen extends StatelessWidget {
               const Divider(height: AppSpacing.xl),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.folder_copy_rounded, color: colors.coral),
+                leading: Icon(
+                  Icons.folder_copy_rounded,
+                  color: colors.textPrimary,
+                ),
                 title: const Text('CamScanner Migration'),
                 subtitle: Text(
                   'Import PDFs & images preserving titles and dates',
@@ -375,7 +387,7 @@ class MeScreen extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   Icons.system_update_rounded,
-                  color: colors.primary,
+                  color: colors.textPrimary,
                 ),
                 title: const Text('Check for Updates'),
                 subtitle: Text(
@@ -395,13 +407,13 @@ class MeScreen extends StatelessWidget {
                         ),
                         margin: const EdgeInsets.only(right: 6),
                         decoration: BoxDecoration(
-                          color: colors.primarySoft,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          color: contrastBg,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Text(
                           'New',
                           style: textTheme.labelSmall?.copyWith(
-                            color: colors.primary,
+                            color: contrastFg,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -434,7 +446,7 @@ class MeScreen extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   Icons.article_outlined,
-                  color: colors.primary,
+                  color: colors.textPrimary,
                 ),
                 title: const Text('Open-source licenses'),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -456,7 +468,6 @@ class MeScreen extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         GlassContainer(
           elevated: true,
-          borderColor: colors.sunny.withValues(alpha: 0.45),
           padding: const EdgeInsets.all(AppSpacing.lg),
           onTap: () => unawaited(_openGitHubRepo()),
           child: Row(
@@ -465,14 +476,15 @@ class MeScreen extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colors.sunny.withValues(alpha: 0.16),
+                  color: neutralBoxFill,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.border),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   Icons.star_rounded,
-                  color: colors.sunny,
-                  size: 24,
+                  color: colors.textPrimary,
+                  size: 22,
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -497,7 +509,7 @@ class MeScreen extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.labelSmall?.copyWith(
-                        color: colors.primary,
+                        color: colors.textSecondary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -511,8 +523,8 @@ class MeScreen extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: colors.primary,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  color: contrastBg,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -520,13 +532,13 @@ class MeScreen extends StatelessWidget {
                     Icon(
                       Icons.star_rounded,
                       size: 14,
-                      color: colors.onPrimary,
+                      color: contrastFg,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'Star',
                       style: textTheme.labelSmall?.copyWith(
-                        color: colors.onPrimary,
+                        color: contrastFg,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

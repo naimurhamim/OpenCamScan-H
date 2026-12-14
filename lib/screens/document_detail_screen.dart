@@ -273,7 +273,7 @@ class DocumentDetailScreen extends StatelessWidget {
                               Icon(
                                 Icons.note_add_outlined,
                                 size: 44,
-                                color: colors.primary,
+                                color: colors.textPrimary,
                               ),
                               const SizedBox(height: AppSpacing.sm),
                               const Text('No pages in this document yet'),

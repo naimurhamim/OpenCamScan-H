@@ -167,7 +167,7 @@ class _TrashScreenState extends State<TrashScreen> {
                           Text(
                             '${_selectedIds.length} selected',
                             style: textTheme.labelLarge?.copyWith(
-                              color: colors.primary,
+                              color: colors.textPrimary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -289,7 +289,10 @@ class _TrashedDocCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
+    final checkFill = dark ? const Color(0xFFF4F6FA) : const Color(0xFF14171F);
+    final checkFg = dark ? const Color(0xFF090C11) : Colors.white;
     final cover = document.coverThumbPath;
     final hasCover = cover != null && File(cover).existsSync();
     final daysLeft = document.daysLeftInTrash();
@@ -298,8 +301,8 @@ class _TrashedDocCard extends StatelessWidget {
     return GlassContainer(
       elevated: true,
       borderRadius: AppRadius.lg,
-      borderColor: selected ? colors.primary : null,
-      fillColor: selected ? colors.primarySoft : null,
+      borderColor: selected ? colors.textPrimary : null,
+      fillColor: selected ? colors.surfaceSubtle : null,
       onTap: onToggleSelect,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -360,10 +363,10 @@ class _TrashedDocCard extends StatelessWidget {
                   width: 22,
                   height: 22,
                   decoration: BoxDecoration(
-                    color: selected ? colors.primary : Colors.transparent,
+                    color: selected ? checkFill : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: selected ? colors.primary : colors.border,
+                      color: selected ? checkFill : colors.border,
                       width: 1.6,
                     ),
                   ),
@@ -371,7 +374,7 @@ class _TrashedDocCard extends StatelessWidget {
                       ? Icon(
                           Icons.check_rounded,
                           size: 15,
-                          color: colors.onPrimary,
+                          color: checkFg,
                         )
                       : null,
                 ),

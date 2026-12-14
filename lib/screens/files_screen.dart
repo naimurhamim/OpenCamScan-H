@@ -120,11 +120,11 @@ class _FilesScreenState extends State<FilesScreen> {
                   ListTile(
                     leading: Icon(
                       Icons.folder_copy_rounded,
-                      color: colors.primary,
+                      color: colors.textPrimary,
                     ),
                     title: Text('All (${provider.documents.length})'),
                     trailing: _selectedFolderId == null
-                        ? Icon(Icons.check_rounded, color: colors.primary)
+                        ? Icon(Icons.check_rounded, color: colors.textPrimary)
                         : null,
                     onTap: () {
                       Navigator.of(sheetCtx).pop();
@@ -133,12 +133,15 @@ class _FilesScreenState extends State<FilesScreen> {
                   ),
                   for (final folder in folders)
                     ListTile(
-                      leading: Icon(Icons.folder_rounded, color: colors.sunny),
+                      leading: Icon(
+                        Icons.folder_rounded,
+                        color: colors.textPrimary,
+                      ),
                       title: Text(
                         '${folder.name} (${provider.countDocumentsInFolder(folder.id)})',
                       ),
                       trailing: _selectedFolderId == folder.id
-                          ? Icon(Icons.check_rounded, color: colors.primary)
+                          ? Icon(Icons.check_rounded, color: colors.textPrimary)
                           : IconButton(
                               icon: const Icon(Icons.more_horiz_rounded),
                               onPressed: () {
@@ -313,7 +316,7 @@ class _FilesScreenState extends State<FilesScreen> {
                 child: _QuickFolderActionCard(
                   icon: Icons.drive_folder_upload_rounded,
                   label: 'Import Files',
-                  tintColor: colors.primary,
+                  tintColor: colors.textPrimary,
                   onTap: () => unawaited(runBulkImportWithProgress(context)),
                 ),
               ),
@@ -322,7 +325,7 @@ class _FilesScreenState extends State<FilesScreen> {
                 child: _QuickFolderActionCard(
                   icon: Icons.photo_library_rounded,
                   label: 'Import Images',
-                  tintColor: colors.success,
+                  tintColor: colors.textPrimary,
                   onTap: () => unawaited(
                     ScanFlow.startGalleryImport(
                       context,
@@ -336,7 +339,7 @@ class _FilesScreenState extends State<FilesScreen> {
                 child: _QuickFolderActionCard(
                   icon: Icons.create_new_folder_rounded,
                   label: 'Create Folder',
-                  tintColor: colors.coral,
+                  tintColor: colors.textPrimary,
                   onTap: () => unawaited(showCreateFolderDialog(context)),
                 ),
               ),
@@ -526,7 +529,7 @@ class _FilesScreenState extends State<FilesScreen> {
                                     ? Icons.folder_open_rounded
                                     : Icons.description_outlined,
                                 size: 42,
-                                color: colors.primary,
+                                color: colors.textPrimary,
                               ),
                               const SizedBox(height: AppSpacing.sm),
                               Text(
@@ -579,15 +582,19 @@ class _FilesScreenState extends State<FilesScreen> {
                                         width: 44,
                                         height: 44,
                                         decoration: BoxDecoration(
-                                          color: colors.sunny
-                                              .withValues(alpha: 0.18),
+                                          color: Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? const Color(0xFF141820)
+                                              : const Color(0xFFF5F7FA),
                                           borderRadius:
-                                              BorderRadius.circular(AppRadius.md),
+                                              BorderRadius.circular(12),
+                                          border:
+                                              Border.all(color: colors.border),
                                         ),
                                         child: Icon(
                                           Icons.folder_rounded,
-                                          color: colors.sunny,
-                                          size: 24,
+                                          color: colors.textPrimary,
+                                          size: 22,
                                         ),
                                       ),
                                       const SizedBox(width: AppSpacing.md),

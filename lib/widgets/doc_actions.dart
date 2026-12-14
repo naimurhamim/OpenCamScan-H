@@ -389,7 +389,10 @@ Future<void> showMoveToFolderSheet(
                   ),
                 ),
                 ListTile(
-                  leading: Icon(Icons.folder_open_rounded, color: colors.primary),
+                  leading: Icon(
+                    Icons.folder_open_rounded,
+                    color: colors.textPrimary,
+                  ),
                   title: const Text('Root (All Documents)'),
                   onTap: () {
                     Navigator.of(sheetCtx).pop();
@@ -402,7 +405,10 @@ Future<void> showMoveToFolderSheet(
                 ),
                 for (final folder in folders)
                   ListTile(
-                    leading: Icon(Icons.folder_rounded, color: colors.sunny),
+                    leading: Icon(
+                      Icons.folder_rounded,
+                      color: colors.textPrimary,
+                    ),
                     title: Text(folder.name),
                     onTap: () {
                       Navigator.of(sheetCtx).pop();
@@ -417,7 +423,7 @@ Future<void> showMoveToFolderSheet(
                 ListTile(
                   leading: Icon(
                     Icons.create_new_folder_outlined,
-                    color: colors.primary,
+                    color: colors.textPrimary,
                   ),
                   title: const Text('Create New Folder'),
                   onTap: () async {
@@ -650,7 +656,7 @@ Future<void> launchWatermarkTool(BuildContext context) async {
     context,
     title: 'Choose Document for Watermark',
     icon: Icons.branding_watermark_rounded,
-    iconColor: colors.coral,
+    iconColor: colors.textPrimary,
   );
   if (doc == null || !context.mounted) return;
 
@@ -675,7 +681,7 @@ Future<void> showDocumentPickerForExport(
     icon: format == ExportFormat.pdf
         ? Icons.picture_as_pdf_rounded
         : Icons.image_rounded,
-    iconColor: format == ExportFormat.pdf ? colors.coral : colors.primary,
+    iconColor: colors.textPrimary,
   );
 
   if (picked != null && context.mounted) {

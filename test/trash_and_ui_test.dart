@@ -10,6 +10,8 @@ import 'package:opencamscan/screens/trash_screen.dart';
 import 'package:opencamscan/services/storage_service.dart';
 import 'package:opencamscan/theme/app_theme.dart';
 import 'package:opencamscan/theme/app_tokens.dart';
+import 'package:opencamscan/widgets/doc_actions.dart';
+import 'package:opencamscan/widgets/quick_action_button.dart';
 import 'package:opencamscan/widgets/simple_button_group.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -352,5 +354,101 @@ void main() {
     await tester.tap(find.text('Trash'));
     await tester.pumpAndSettle();
     expect(find.text('Old Note'), findsOneWidget);
+  });
+
+  testWidgets('showConfirmDeleteDocsDialog requires confirmation before moving to Trash', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final tmpRoot = await tester.runAsync(
+      () => Directory.systemTemp.createTemp('opencamscan_del_confirm_'),
+    );
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        if (tmpRoot != null && tmpRoot.existsSync()) {
+          await tmpRoot.delete(recursive: true);
+        }
+      });
+    });
+
+    final storage = StorageService(rootProvider: () async => tmpRoot!);
+    final now = DateTime.now();
+    final doc = ScanDocument(
+      id: 'd-confirm-1',
+      title: 'Important Contract',
+      createdAt: now,
+      updatedAt: now,
+      pages: const [],
+    );
+    await tester.runAsync(() => storage.saveDocuments([doc]));
+
+    final engine = OpenCvDartEngine();
+    addTearDown(engine.dispose);
+    final provider = DocumentsProvider(storage: storage, engine: engine);
+    await tester.runAsync(() => provider.load());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<DocumentsProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: ElevatedButton(
+                  onPressed: () => showConfirmDeleteDocsDialog(context, [doc]),
+                  child: const Text('Trigger Delete'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Cancel leaves document active.
+    await tester.tap(find.text('Trigger Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move to Trash?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(provider.documents, hasLength(1));
+    expect(provider.trashedCount, 0);
+
+    // Confirm moves document into Trash.
+    await tester.tap(find.text('Trigger Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Move to Trash'));
+    await tester.pumpAndSettle();
+    expect(provider.documents, isEmpty);
+    expect(provider.trashedCount, 1);
+  });
+
+  testWidgets('QuickToolTile uses monochrome rounded-square frame by default', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: QuickToolTile(
+            icon: Icons.document_scanner_rounded,
+            label: 'Smart Scan',
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+
+    final iconWidget = tester.widget<Icon>(
+      find.byIcon(Icons.document_scanner_rounded),
+    );
+    expect(iconWidget.color, AppColors.dark.textPrimary);
+
+    final frame = tester.widget<Container>(find.byType(Container).first);
+    final decoration = frame.decoration! as BoxDecoration;
+    expect(decoration.shape, BoxShape.rectangle);
+    expect(decoration.borderRadius, BorderRadius.circular(12));
   });
 }

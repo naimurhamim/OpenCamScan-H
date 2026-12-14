@@ -47,7 +47,7 @@ Future<void> showImportOptionsSheet(BuildContext context) {
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: Row(
                     children: [
-                      Icon(Icons.crop_rounded, color: colors.primary),
+                      Icon(Icons.crop_rounded, color: colors.textPrimary),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Column(
@@ -79,7 +79,7 @@ Future<void> showImportOptionsSheet(BuildContext context) {
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: Row(
                     children: [
-                      Icon(Icons.folder_copy_rounded, color: colors.coral),
+                      Icon(Icons.folder_copy_rounded, color: colors.textPrimary),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Column(
@@ -105,8 +105,9 @@ Future<void> showImportOptionsSheet(BuildContext context) {
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
-                    color: colors.primarySoft,
+                    color: colors.surfaceSubtle,
                     borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: colors.border),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,7 +115,7 @@ Future<void> showImportOptionsSheet(BuildContext context) {
                       Icon(
                         Icons.lightbulb_outline_rounded,
                         size: 18,
-                        color: colors.primary,
+                        color: colors.textPrimary,
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(

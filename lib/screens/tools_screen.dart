@@ -18,6 +18,7 @@ class ToolsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
 
     return ListView(
@@ -40,13 +41,14 @@ class ToolsScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: colors.primarySoft,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+                color: dark ? const Color(0xFF141820) : const Color(0xFFF5F7FA),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(color: colors.border),
               ),
               child: Text(
                 '100% Offline',
                 style: textTheme.labelSmall?.copyWith(
-                  color: colors.primary,
+                  color: colors.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -60,7 +62,6 @@ class ToolsScreen extends StatelessWidget {
             QuickToolTile(
               icon: Icons.document_scanner_rounded,
               label: 'Smart Scan',
-              tintColor: colors.primary,
               onTap: () => unawaited(
                 ScanFlow.startCameraScan(
                   context,
@@ -71,7 +72,6 @@ class ToolsScreen extends StatelessWidget {
             QuickToolTile(
               icon: Icons.burst_mode_rounded,
               label: 'Batch Scan',
-              tintColor: colors.coral,
               onTap: () => unawaited(
                 ScanFlow.startCameraScan(
                   context,
@@ -82,7 +82,6 @@ class ToolsScreen extends StatelessWidget {
             QuickToolTile(
               icon: Icons.badge_rounded,
               label: 'ID Cards',
-              tintColor: colors.sunny,
               onTap: () => unawaited(ScanFlow.startIdCardScan(context)),
             ),
           ],
@@ -94,13 +93,11 @@ class ToolsScreen extends StatelessWidget {
             QuickToolTile(
               icon: Icons.photo_library_rounded,
               label: 'Import Images',
-              tintColor: colors.success,
               onTap: () => unawaited(ScanFlow.startGalleryImport(context)),
             ),
             QuickToolTile(
               icon: Icons.drive_folder_upload_rounded,
               label: 'Import Files',
-              tintColor: colors.warning,
               onTap: () => unawaited(runBulkImportWithProgress(context)),
             ),
           ],
@@ -112,13 +109,11 @@ class ToolsScreen extends StatelessWidget {
             QuickToolTile(
               icon: Icons.draw_rounded,
               label: 'Sign',
-              tintColor: colors.primary,
               onTap: () => unawaited(launchSignTool(context)),
             ),
             QuickToolTile(
               icon: Icons.branding_watermark_rounded,
               label: 'Watermark',
-              tintColor: colors.coral,
               onTap: () => unawaited(launchWatermarkTool(context)),
             ),
           ],
@@ -130,7 +125,6 @@ class ToolsScreen extends StatelessWidget {
             QuickToolTile(
               icon: Icons.picture_as_pdf_rounded,
               label: 'Export PDF',
-              tintColor: colors.coral,
               onTap: () => unawaited(
                 showDocumentPickerForExport(
                   context,
@@ -141,7 +135,6 @@ class ToolsScreen extends StatelessWidget {
             QuickToolTile(
               icon: Icons.image_rounded,
               label: 'Export JPG',
-              tintColor: colors.primary,
               onTap: () => unawaited(
                 showDocumentPickerForExport(
                   context,
@@ -159,7 +152,7 @@ class ToolsScreen extends StatelessWidget {
             children: [
               Icon(
                 Icons.auto_awesome_outlined,
-                color: colors.primary,
+                color: colors.textSecondary,
                 size: 20,
               ),
               const SizedBox(width: AppSpacing.sm),

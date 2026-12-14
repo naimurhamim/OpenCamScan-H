@@ -111,7 +111,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final updateProvider = context.watch<UpdateProvider>();
     final showFab = _selectedIndex == 0 || _selectedIndex == 1;
 
@@ -156,8 +156,9 @@ class _MainShellState extends State<MainShell> {
           ? FloatingActionButton(
               tooltip: 'Scan Document',
               shape: const CircleBorder(),
-              backgroundColor: colors.primary,
-              foregroundColor: colors.onPrimary,
+              backgroundColor:
+                  dark ? const Color(0xFFF4F6FA) : const Color(0xFF14171F),
+              foregroundColor: dark ? const Color(0xFF090C11) : Colors.white,
               elevation: 4,
               onPressed: () => unawaited(
                 ScanFlow.startCameraScan(
@@ -265,7 +266,7 @@ class _BottomNavTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? colors.primary : colors.textSecondary;
+    final color = selected ? colors.textPrimary : colors.textSecondary;
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -289,7 +290,7 @@ class _BottomNavTab extends StatelessWidget {
                       height: 8,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: colors.primary,
+                        color: colors.textPrimary,
                       ),
                     ),
                   ),
@@ -320,7 +321,10 @@ class _TopUpdateBanner extends StatelessWidget {
     final info = updateProvider.availableUpdate;
     final show = updateProvider.showTopBanner && info != null;
     final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
+    final viewBg = dark ? const Color(0xFFF4F6FA) : const Color(0xFF14171F);
+    final viewFg = dark ? const Color(0xFF090C11) : Colors.white;
 
     return AnimatedSize(
       duration: const Duration(milliseconds: 220),
@@ -339,10 +343,10 @@ class _TopUpdateBanner extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: GlassContainer(
-                    borderRadius: AppRadius.pill,
+                    borderRadius: AppRadius.sm,
                     blur: 10,
                     elevated: true,
-                    borderColor: colors.primary.withValues(alpha: 0.7),
+                    borderColor: colors.border,
                     onTap: () => unawaited(
                       UpdateService.showUpdateAvailableDialog(context, info),
                     ),
@@ -356,7 +360,7 @@ class _TopUpdateBanner extends StatelessWidget {
                         Icon(
                           Icons.system_update_rounded,
                           size: 18,
-                          color: colors.primary,
+                          color: colors.textPrimary,
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Flexible(
@@ -384,13 +388,13 @@ class _TopUpdateBanner extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: colors.primary,
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              color: viewBg,
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
                             ),
                             child: Text(
                               'View',
                               style: textTheme.labelSmall?.copyWith(
-                                color: colors.onPrimary,
+                                color: viewFg,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),

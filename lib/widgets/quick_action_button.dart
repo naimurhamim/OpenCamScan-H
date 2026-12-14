@@ -2,26 +2,31 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_tokens.dart';
 
-/// Circular soft-tinted icon button with centered label below, shared by Home and Tools.
+/// Minimal monochrome rounded-square icon tile shared by Home and Tools.
 class QuickToolTile extends StatelessWidget {
   const QuickToolTile({
     super.key,
     required this.icon,
     required this.label,
-    required this.tintColor,
     required this.onTap,
+    this.tintColor,
     this.circleSize = 48,
   });
 
   final IconData icon;
   final String label;
-  final Color tintColor;
+  final Color? tintColor;
   final VoidCallback onTap;
   final double circleSize;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final boxFill = dark ? const Color(0xFF141820) : const Color(0xFFF5F7FA);
+    final boxBorder = dark ? const Color(0x24FFFFFF) : const Color(0xFFDCE3EC);
+    final iconColor = tintColor ?? colors.textPrimary;
+
     return Semantics(
       label: label,
       button: true,
@@ -37,13 +42,11 @@ class QuickToolTile extends StatelessWidget {
                 width: circleSize,
                 height: circleSize,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: tintColor.withValues(alpha: 0.14),
-                  border: Border.all(
-                    color: tintColor.withValues(alpha: 0.25),
-                  ),
+                  color: boxFill,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: boxBorder, width: 1),
                 ),
-                child: Icon(icon, size: 22, color: tintColor),
+                child: Icon(icon, size: 22, color: iconColor),
               ),
               const SizedBox(height: 6),
               Text(
