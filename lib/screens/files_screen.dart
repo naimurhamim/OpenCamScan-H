@@ -89,6 +89,7 @@ class _FilesScreenState extends State<FilesScreen> {
     final colors = context.appColors;
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (sheetCtx) {
         final folders = sheetCtx.watch<DocumentsProvider>().folders;
         return SafeArea(
@@ -99,74 +100,92 @@ class _FilesScreenState extends State<FilesScreen> {
               elevated: true,
               borderRadius: AppRadius.xl,
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.sm,
-                      AppSpacing.lg,
-                      AppSpacing.xs,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.7,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                        AppSpacing.lg,
+                        AppSpacing.xs,
+                      ),
+                      child: Text(
+                        'Select Folder',
+                        style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
                     ),
-                    child: Text(
-                      'Select Folder',
-                      style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          ListTile(
+                            leading: Icon(
+                              Icons.folder_copy_rounded,
+                              color: colors.textPrimary,
+                            ),
+                            title: Text('All (${provider.documents.length})'),
+                            trailing: _selectedFolderId == null
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    color: colors.textPrimary,
+                                  )
+                                : null,
+                            onTap: () {
+                              Navigator.of(sheetCtx).pop();
+                              _setSelectedFolder(null);
+                            },
                           ),
-                    ),
-                  ),
-                  ListTile(
-                    leading: Icon(
-                      Icons.folder_copy_rounded,
-                      color: colors.textPrimary,
-                    ),
-                    title: Text('All (${provider.documents.length})'),
-                    trailing: _selectedFolderId == null
-                        ? Icon(Icons.check_rounded, color: colors.textPrimary)
-                        : null,
-                    onTap: () {
-                      Navigator.of(sheetCtx).pop();
-                      _setSelectedFolder(null);
-                    },
-                  ),
-                  for (final folder in folders)
-                    ListTile(
-                      leading: Icon(
-                        Icons.folder_rounded,
-                        color: colors.textPrimary,
-                      ),
-                      title: Text(
-                        '${folder.name} (${provider.countDocumentsInFolder(folder.id)})',
-                      ),
-                      trailing: _selectedFolderId == folder.id
-                          ? Icon(Icons.check_rounded, color: colors.textPrimary)
-                          : IconButton(
-                              icon: const Icon(Icons.more_horiz_rounded),
-                              onPressed: () {
+                          for (final folder in folders)
+                            ListTile(
+                              leading: Icon(
+                                Icons.folder_rounded,
+                                color: colors.textPrimary,
+                              ),
+                              title: Text(
+                                '${folder.name} (${provider.countDocumentsInFolder(folder.id)})',
+                              ),
+                              trailing: _selectedFolderId == folder.id
+                                  ? Icon(
+                                      Icons.check_rounded,
+                                      color: colors.textPrimary,
+                                    )
+                                  : IconButton(
+                                      icon: const Icon(Icons.more_horiz_rounded),
+                                      onPressed: () {
+                                        Navigator.of(sheetCtx).pop();
+                                        unawaited(_showFolderMenu(folder));
+                                      },
+                                    ),
+                              onTap: () {
                                 Navigator.of(sheetCtx).pop();
-                                unawaited(_showFolderMenu(folder));
+                                _setSelectedFolder(folder.id);
                               },
                             ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(
+                        Icons.delete_outline_rounded,
+                        color: colors.danger,
+                      ),
+                      title: Text('Trash (${provider.trashedCount})'),
                       onTap: () {
                         Navigator.of(sheetCtx).pop();
-                        _setSelectedFolder(folder.id);
+                        unawaited(openTrashScreen(context));
                       },
                     ),
-                  const Divider(height: AppSpacing.md),
-                  ListTile(
-                    leading: Icon(
-                      Icons.delete_outline_rounded,
-                      color: colors.danger,
-                    ),
-                    title: Text('Trash (${provider.trashedCount})'),
-                    onTap: () {
-                      Navigator.of(sheetCtx).pop();
-                      unawaited(openTrashScreen(context));
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

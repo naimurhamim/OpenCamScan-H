@@ -366,6 +366,7 @@ Future<bool> showMoveToFolderSheet(
   final target =
       await showModalBottomSheet<({String? folderId, String targetName})>(
     context: context,
+    isScrollControlled: true,
     builder: (sheetCtx) {
       final folders = sheetCtx.watch<DocumentsProvider>().folders;
       final colors = sheetCtx.appColors;
@@ -377,62 +378,74 @@ Future<bool> showMoveToFolderSheet(
             elevated: true,
             borderRadius: AppRadius.xl,
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.sm,
-                    AppSpacing.lg,
-                    AppSpacing.xs,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.7,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                      AppSpacing.lg,
+                      AppSpacing.xs,
+                    ),
+                    child: Text(
+                      'Move to Folder',
+                      style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
                   ),
-                  child: Text(
-                    'Move to Folder',
-                    style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        ListTile(
+                          leading: Icon(
+                            Icons.folder_open_rounded,
+                            color: colors.textPrimary,
+                          ),
+                          title: const Text('Root (All Documents)'),
+                          onTap: () => Navigator.of(sheetCtx).pop(
+                            (folderId: null, targetName: 'All Documents'),
+                          ),
                         ),
+                        for (final folder in folders)
+                          ListTile(
+                            leading: Icon(
+                              Icons.folder_rounded,
+                              color: colors.textPrimary,
+                            ),
+                            title: Text(folder.name),
+                            onTap: () => Navigator.of(sheetCtx).pop(
+                              (folderId: folder.id, targetName: folder.name),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                ListTile(
-                  leading: Icon(
-                    Icons.folder_open_rounded,
-                    color: colors.textPrimary,
-                  ),
-                  title: const Text('Root (All Documents)'),
-                  onTap: () => Navigator.of(sheetCtx).pop(
-                    (folderId: null, targetName: 'All Documents'),
-                  ),
-                ),
-                for (final folder in folders)
+                  const Divider(height: 1),
                   ListTile(
                     leading: Icon(
-                      Icons.folder_rounded,
+                      Icons.create_new_folder_outlined,
                       color: colors.textPrimary,
                     ),
-                    title: Text(folder.name),
-                    onTap: () => Navigator.of(sheetCtx).pop(
-                      (folderId: folder.id, targetName: folder.name),
-                    ),
+                    title: const Text('Create New Folder'),
+                    onTap: () async {
+                      final created = await showCreateFolderDialog(sheetCtx);
+                      if (created != null && sheetCtx.mounted) {
+                        Navigator.of(sheetCtx).pop(
+                          (folderId: created.id, targetName: created.name),
+                        );
+                      }
+                    },
                   ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(
-                    Icons.create_new_folder_outlined,
-                    color: colors.textPrimary,
-                  ),
-                  title: const Text('Create New Folder'),
-                  onTap: () async {
-                    final created = await showCreateFolderDialog(sheetCtx);
-                    if (created != null && sheetCtx.mounted) {
-                      Navigator.of(sheetCtx).pop(
-                        (folderId: created.id, targetName: created.name),
-                      );
-                    }
-                  },
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -515,7 +528,7 @@ Future<ScanDocument?> showDocumentPicker(
                         return ListTile(
                           leading: Icon(
                             icon,
-                            color: iconColor ?? colors.primary,
+                            color: iconColor ?? colors.textPrimary,
                           ),
                           title: Text(
                             doc.title,

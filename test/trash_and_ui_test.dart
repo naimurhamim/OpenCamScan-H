@@ -566,4 +566,132 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('Move to Folder and Select Folder sheets scroll smoothly with 18 folders', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final tmpRoot = await tester.runAsync(
+      () => Directory.systemTemp.createTemp('opencamscan_many_folders_'),
+    );
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        if (tmpRoot != null && tmpRoot.existsSync()) {
+          await tmpRoot.delete(recursive: true);
+        }
+      });
+    });
+
+    final storage = StorageService(rootProvider: () async => tmpRoot!);
+    final now = DateTime.now();
+    await tester.runAsync(() async {
+      await storage.saveFolders([
+        for (var i = 1; i <= 18; i++)
+          ScanFolder(
+            id: 'fld-$i',
+            name: 'Folder ${i.toString().padLeft(2, '0')}',
+            createdAt: now,
+          ),
+      ]);
+      await storage.saveDocuments([
+        ScanDocument(
+          id: 'doc-long-1',
+          title: 'Long List Doc',
+          createdAt: now,
+          updatedAt: now,
+          pages: const [],
+        ),
+      ]);
+    });
+
+    await tester.pumpWidget(
+      OpenCamScanApp(
+        skipSplash: true,
+        storageService: storage,
+        autoCheckUpdates: false,
+      ),
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      if (find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Files'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Select multiple'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select All'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    await tester.tap(find.text('Move'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create New Folder'), findsOneWidget);
+    final moveScrollable = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(Scrollable),
+    );
+    final folder18InMove = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Folder 18'),
+    );
+    await tester.scrollUntilVisible(
+      folder18InMove,
+      200.0,
+      scrollable: moveScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Create New Folder'), findsOneWidget);
+
+    await tester.tap(folder18InMove);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 25; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      if (find.text('1 selected').evaluate().isEmpty) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Moved 1 document to "Folder 18"'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // Open Select Folder sheet and scroll to the 18th folder while Trash stays pinned.
+    await tester.tap(find.text('All (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trash (0)'), findsOneWidget);
+
+    final pickerScrollable = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(Scrollable),
+    );
+    final folder18Picker = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Folder 18 (1)'),
+    );
+    await tester.scrollUntilVisible(
+      folder18Picker,
+      200.0,
+      scrollable: pickerScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Trash (0)'), findsOneWidget);
+
+    await tester.tap(folder18Picker);
+    await tester.pumpAndSettle();
+    expect(find.text('Folder 18 (1)'), findsOneWidget);
+    expect(find.text('Long List Doc'), findsOneWidget);
+  });
 }
