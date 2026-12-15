@@ -492,5 +492,200 @@ void main() {
         board.dispose();
       }
     });
+
+    test(
+      'blackens border-connected dark background wedges around folded paper while keeping paper shadow white',
+      () {
+        const w = 600;
+        const h = 800;
+        final page = cv.Mat.create(rows: h, cols: w, r: 232, g: 228, b: 225);
+        final data = page.data;
+
+        for (var y = 0; y < h; y++) {
+          final dyFold = (y - 380).abs();
+          final foldFactor = dyFold < 60 ? 0.5 * (1.0 + math.cos(math.pi * dyFold / 60.0)) : 0.0;
+          final leftWedgeW = y < 240 ? (70.0 * (1.0 - y / 240.0)).round() : 0;
+          final rightWedgeW = y < 180 ? (80.0 * (1.0 - y / 180.0)).round() : 0;
+
+          for (var x = 0; x < w; x++) {
+            final idx = (y * w + x) * 3;
+            if (x < leftWedgeW || x >= w - rightWedgeW) {
+              data[idx] = 35;
+              data[idx + 1] = 38;
+              data[idx + 2] = 42;
+            } else if (foldFactor > 0) {
+              data[idx] = (225 - 70 * foldFactor).round();
+              data[idx + 1] = (228 - 70 * foldFactor).round();
+              data[idx + 2] = (232 - 70 * foldFactor).round();
+            }
+          }
+        }
+
+        // Interior dark printed text bars.
+        for (final yBar in const [200, 520]) {
+          final bar = cv.Mat.fromMat(page, roi: cv.Rect(120, yBar, 360, 10));
+          bar.setTo(cv.Scalar(28, 28, 32, 255));
+          bar.dispose();
+        }
+
+        try {
+          for (final filter in const [
+            FilterType.magicColor,
+            FilterType.grayscale,
+            FilterType.bw,
+          ]) {
+            final out = enhanceDocument(page, filter: filter);
+            try {
+              for (final ch in out.atPixel(20, 10)) {
+                expect(ch, lessThan(15), reason: '$filter left BG wedge should be black');
+              }
+              for (final ch in out.atPixel(20, w - 10)) {
+                expect(ch, lessThan(15), reason: '$filter top-right BG wedge should be black');
+              }
+              for (final ch in out.atPixel(120, 300)) {
+                expect(ch, greaterThan(195), reason: '$filter paper should stay white');
+              }
+              final shadowMin = filter == FilterType.grayscale ? 185 : 195;
+              for (final ch in out.atPixel(380, 300)) {
+                expect(ch, greaterThan(shadowMin), reason: '$filter center fold shadow should be white');
+              }
+              for (final ch in out.atPixel(380, 20)) {
+                expect(ch, greaterThan(shadowMin), reason: '$filter edge fold shadow should stay white');
+              }
+              expect(out.atPixel(205, 300).first, lessThan(90));
+            } finally {
+              out.dispose();
+            }
+          }
+
+          final originalOut = enhanceDocument(page, filter: FilterType.original);
+          try {
+            final origBg = originalOut.atPixel(20, 10);
+            expect(origBg[0], inInclusiveRange(25, 60));
+            expect(origBg[1], inInclusiveRange(25, 60));
+            expect(origBg[2], inInclusiveRange(25, 60));
+          } finally {
+            originalOut.dispose();
+          }
+
+          final lightenOut = enhanceDocument(page, filter: FilterType.lighten);
+          try {
+            expect(lightenOut.atPixel(20, 10).first, greaterThan(45));
+          } finally {
+            lightenOut.dispose();
+          }
+        } finally {
+          page.dispose();
+        }
+      },
+    );
+
+    test(
+      'blackens colored wooden desk background while preserving interior blue stamp',
+      () {
+        const w = 600;
+        const h = 800;
+        final page = cv.Mat.create(rows: h, cols: w, r: 234, g: 230, b: 228);
+        final data = page.data;
+
+        for (var y = 0; y < h; y++) {
+          final blWedgeW = y >= 560 ? (90.0 * (y - 560) / 240.0).round() : 0;
+          final rightBowW = (y >= 140 && y <= 500)
+              ? (48.0 * math.sin(math.pi * (y - 140) / 360.0)).round()
+              : 0;
+          for (var x = 0; x < w; x++) {
+            if (x < blWedgeW || x >= w - rightBowW) {
+              final idx = (y * w + x) * 3;
+              data[idx] = 80;
+              data[idx + 1] = 125;
+              data[idx + 2] = 168;
+            }
+          }
+        }
+
+        // Hollow interior blue stamp outline so local paper estimate preserves stroke hue.
+        for (final rect in [
+          cv.Rect(240, 350, 120, 8),
+          cv.Rect(240, 412, 120, 8),
+          cv.Rect(240, 350, 8, 70),
+          cv.Rect(352, 350, 8, 70),
+        ]) {
+          final stroke = cv.Mat.fromMat(page, roi: rect);
+          stroke.setTo(cv.Scalar(210, 90, 40, 255));
+          stroke.dispose();
+        }
+
+        try {
+          final out = enhanceDocument(page, filter: FilterType.magicColor);
+          try {
+            for (final ch in out.atPixel(780, 15)) {
+              expect(ch, lessThan(15));
+            }
+            for (final ch in out.atPixel(320, w - 10)) {
+              expect(ch, lessThan(15));
+            }
+            for (final ch in out.atPixel(200, 300)) {
+              expect(ch, greaterThan(195));
+            }
+            final stampPx = out.atPixel(354, 300);
+            expect(stampPx[0], greaterThan(120));
+            expect(stampPx[0] - stampPx[2], greaterThan(60));
+          } finally {
+            out.dispose();
+          }
+        } finally {
+          page.dispose();
+        }
+      },
+    );
+
+    test(
+      'does not falsely blacken flat shaded white paper with no exterior background',
+      () {
+        const w = 600;
+        const h = 800;
+        final page = cv.Mat.zeros(h, w, cv.MatType.CV_8UC3);
+        final data = page.data;
+
+        for (var y = 0; y < h; y++) {
+          for (var x = 0; x < w; x++) {
+            final t = 0.5 * (x / (w - 1) + y / (h - 1));
+            final v = (135 + 100 * t).round().clamp(0, 255);
+            final idx = (y * w + x) * 3;
+            data[idx] = v;
+            data[idx + 1] = (v + 1).clamp(0, 255);
+            data[idx + 2] = (v + 3).clamp(0, 255);
+          }
+        }
+
+        final bar = cv.Mat.fromMat(page, roi: cv.Rect(140, 400, 320, 8));
+        bar.setTo(cv.Scalar(28, 28, 32, 255));
+        bar.dispose();
+
+        try {
+          final out = enhanceDocument(page, filter: FilterType.magicColor);
+          try {
+            for (final pt in [
+              const (12, 12),
+              (12, w - 12),
+              (h - 12, 12),
+              (h - 12, w - 12),
+            ]) {
+              for (final ch in out.atPixel(pt.$1, pt.$2)) {
+                expect(ch, greaterThan(190), reason: 'corner $pt should stay white');
+              }
+            }
+            for (final ch in out.atPixel(250, 300)) {
+              expect(ch, greaterThan(195));
+            }
+            expect(out.atPixel(404, 300).first, lessThan(90));
+          } finally {
+            out.dispose();
+          }
+        } finally {
+          page.dispose();
+        }
+      },
+    );
   });
 }
