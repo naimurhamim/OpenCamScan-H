@@ -523,13 +523,16 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _importFromGallery() async {
     if (_capturing) return;
     final controller = _controller;
-    final picked = await _picker.pickImage(source: ImageSource.gallery);
-    if (picked == null || !mounted) return;
 
     if (widget.retakeMode) {
+      final picked = await _picker.pickImage(source: ImageSource.gallery);
+      if (picked == null || !mounted) return;
       Navigator.of(context).pop<String>(picked.path);
       return;
     }
+
+    final pickedList = await _picker.pickMultiImage();
+    if (pickedList.isEmpty || !mounted) return;
 
     setState(() => _capturing = true);
     try {
@@ -537,11 +540,24 @@ class _CameraScreenState extends State<CameraScreen>
         await controller.stopImageStream();
       }
       if (!mounted) return;
-      await _openCapturedImage(
-        picked.path,
-        null,
-        CameraScanMode.single,
-      );
+      if (pickedList.length == 1) {
+        await _openCapturedImage(
+          pickedList.first.path,
+          null,
+          CameraScanMode.single,
+        );
+      } else {
+        for (final file in pickedList) {
+          await _openCapturedImage(
+            file.path,
+            null,
+            CameraScanMode.batch,
+          );
+        }
+        if (mounted) {
+          widget.onOpenReview?.call();
+        }
+      }
     } finally {
       if (mounted) {
         setState(() => _capturing = false);

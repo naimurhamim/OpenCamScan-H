@@ -54,13 +54,13 @@ Future<void> showImportOptionsSheet(BuildContext context) {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Scan Single Photo (Crop & Enhance)',
+                              'Scan Photos (Crop & Enhance)',
                               style: textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              'Auto-detect corners and apply filters',
+                              'Select one or multiple photos to crop & enhance',
                               style: textTheme.labelSmall,
                             ),
                           ],

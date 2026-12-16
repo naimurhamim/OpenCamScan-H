@@ -63,8 +63,8 @@ abstract final class ScanFlow {
     String? targetDocumentId,
     String? targetFolderId,
   }) async {
-    final picked = await _picker.pickImage(source: ImageSource.gallery);
-    if (picked == null || !context.mounted) return;
+    final picked = await _picker.pickMultiImage();
+    if (picked.isEmpty || !context.mounted) return;
 
     final engine = context.read<ScannerEngine>();
     final settings = context.read<SettingsProvider>();
@@ -74,13 +74,15 @@ abstract final class ScanFlow {
       targetFolderId: targetFolderId,
     );
 
-    session.stageAndProcessCapture(
-      originalPath: picked.path,
-      engine: engine,
-      defaultFilter: settings.defaultFilter,
-      autoFlatten: settings.autoFlatten,
-      autoRotate: settings.autoRotate,
-    );
+    for (final file in picked) {
+      session.stageAndProcessCapture(
+        originalPath: file.path,
+        engine: engine,
+        defaultFilter: settings.defaultFilter,
+        autoFlatten: settings.autoFlatten,
+        autoRotate: settings.autoRotate,
+      );
+    }
 
     await _openReviewFromSession(
       context,
