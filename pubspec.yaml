@@ -2,7 +2,7 @@ name: opencamscan
 description: "OpenCamScan-H — Open-source, lightweight, offline Android document scanner."
 publish_to: 'none'
 
-version: 1.0.2+3001
+version: 1.0.3+3002
 
 environment:
   sdk: ^3.11.4
@@ -44,12 +44,14 @@ hooks:
         - core
         - imgproc
         - imgcodecs
+        - dnn
 
 flutter:
   uses-material-design: true
 
   assets:
     - assets/images/
+    - assets/models/
     - shorebird.yaml
 
   fonts:

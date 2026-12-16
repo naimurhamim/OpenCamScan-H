@@ -61,7 +61,7 @@ cv.Mat enhanceDocument(
   }
 }
 
-cv.Mat _removeShadowSingleChannel(cv.Mat ch) {
+cv.Mat _estimateIlluminationBg(cv.Mat ch) {
   final minSide = math.min(ch.cols, ch.rows);
   final longSide = math.max(ch.cols, ch.rows);
 
@@ -71,7 +71,6 @@ cv.Mat _removeShadowSingleChannel(cv.Mat ch) {
   cv.Mat? med;
   cv.Mat? floorMat;
   cv.Mat? clamped;
-  cv.Mat? bg;
 
   try {
     final cv.Mat work;
@@ -113,18 +112,49 @@ cv.Mat _removeShadowSingleChannel(cv.Mat ch) {
     }
 
     if (work.cols != ch.cols || work.rows != ch.rows) {
-      bg = cv.resize(safeMed, (ch.cols, ch.rows), interpolation: cv.INTER_LINEAR);
-      return cv.divide(ch, bg, scale: 255.0);
+      return cv.resize(safeMed, (ch.cols, ch.rows), interpolation: cv.INTER_LINEAR);
     }
-    return cv.divide(ch, safeMed, scale: 255.0);
+    return safeMed.clone();
   } finally {
-    bg?.dispose();
     clamped?.dispose();
     floorMat?.dispose();
     med?.dispose();
     dilated?.dispose();
     kernel?.dispose();
     scaled?.dispose();
+  }
+}
+
+cv.Mat _removeShadowSingleChannel(cv.Mat ch) {
+  final bg = _estimateIlluminationBg(ch);
+  try {
+    return cv.divide(ch, bg, scale: 255.0);
+  } finally {
+    bg.dispose();
+  }
+}
+
+cv.Mat _normalizeMagicLuminance(cv.Mat ch) {
+  final bg = _estimateIlluminationBg(ch);
+  cv.Mat? normMat;
+  try {
+    final lBytes = _extractBytes(ch, 1);
+    final bgBytes = _extractBytes(bg, 1);
+    final normBytes = Uint8List(lBytes.length);
+    for (var i = 0; i < lBytes.length; i++) {
+      final bgVal = bgBytes[i].toDouble();
+      // Compensate veiling glare on shadowed printed ink before tone mapping.
+      final glare = ((185.0 - bgVal) * 0.35).clamp(0.0, 36.0);
+      final denom = math.max(bgVal - glare, 24.0);
+      final numVal = math.max(lBytes[i].toDouble() - glare, 0.0);
+      normBytes[i] = ((numVal / denom) * 255.0).round().clamp(0, 255);
+    }
+    normMat = cv.Mat.fromList(ch.rows, ch.cols, cv.MatType.CV_8UC1, normBytes);
+    final preSigma = math.max(ch.cols, ch.rows) >= 2000 ? 2.2 : 1.8;
+    return _applyUnsharpMask(normMat, preSigma, 0.95);
+  } finally {
+    normMat?.dispose();
+    bg.dispose();
   }
 }
 
@@ -139,40 +169,160 @@ cv.Mat _applyUnsharpMask(cv.Mat src, double sigma, double amount) {
 }
 
 cv.Mat _magicColor(cv.Mat src) {
-  cv.VecMat? channels;
-  final cleaned = <cv.Mat>[];
-  cv.VecMat? cleanedVec;
-  cv.Mat? merged;
-  cv.Mat? stretched;
+  final postSigma = math.max(src.cols, src.rows) >= 2000 ? 1.15 : 1.0;
+  final lutBytes = _buildMagicColorToneLut();
+
+  cv.Mat? lutMat;
+  cv.Mat? singleClean;
+  cv.Mat? singleToned;
+  cv.Mat? bgrConverted;
+  cv.Mat? lab;
+  cv.VecMat? labChannels;
+  cv.Mat? normL;
+  cv.Mat? lOut;
+  cv.Mat? aBg;
+  cv.Mat? bBg;
+  cv.Mat? aOut;
+  cv.Mat? bOut;
+  cv.VecMat? mergedVec;
+  cv.Mat? mergedLab;
+  cv.Mat? bgrOut;
 
   try {
+    lutMat = cv.Mat.fromList(1, 256, cv.MatType.CV_8UC1, lutBytes);
     if (src.channels == 1) {
-      merged = _removeShadowSingleChannel(src);
-    } else {
-      channels = cv.split(src);
-      for (var i = 0; i < channels.length; i++) {
-        cleaned.add(_removeShadowSingleChannel(channels[i]));
-      }
-      cleanedVec = cv.VecMat.fromList(cleaned);
-      merged = cv.merge(cleanedVec);
+      singleClean = _normalizeMagicLuminance(src);
+      singleToned = cv.LUT(singleClean, lutMat);
+      return _applyUnsharpMask(singleToned, postSigma, 0.35);
     }
 
-    stretched = cv.convertScaleAbs(merged, alpha: 1.22, beta: -26.0);
-    final sigma = math.max(src.cols, src.rows) >= 2000 ? 1.4 : 1.1;
-    return _applyUnsharpMask(stretched, sigma, 0.65);
+    final cv.Mat bgrSrc;
+    if (src.channels == 4) {
+      bgrConverted = cv.cvtColor(src, cv.COLOR_BGRA2BGR);
+      bgrSrc = bgrConverted;
+    } else {
+      bgrSrc = src;
+    }
+
+    lab = cv.cvtColor(bgrSrc, cv.COLOR_BGR2Lab);
+    labChannels = cv.split(lab);
+    final lCh = labChannels[0];
+    final aCh = labChannels[1];
+    final bCh = labChannels[2];
+
+    // Normalize illumination on Luminance only so faint watermarks/stamps keep their hue.
+    normL = _normalizeMagicLuminance(lCh);
+    lOut = cv.LUT(normL, lutMat);
+
+    aBg = _estimateChromaTint(aCh);
+    bBg = _estimateChromaTint(bCh);
+
+    final h = bgrSrc.rows;
+    final w = bgrSrc.cols;
+    final total = h * w;
+    final lBytes = _extractBytes(lOut, 1);
+    final aBytes = _extractBytes(aCh, 1);
+    final bBytes = _extractBytes(bCh, 1);
+    final aBgBytes = _extractBytes(aBg, 1);
+    final bBgBytes = _extractBytes(bBg, 1);
+
+    final aOutBytes = Uint8List(total);
+    final bOutBytes = Uint8List(total);
+    for (var i = 0; i < total; i++) {
+      final da = (aBytes[i] - aBgBytes[i]).toDouble();
+      final db = (bBytes[i] - bBgBytes[i]).toDouble();
+      final cSq = da * da + db * db;
+      // Suppress residual chroma noise on bright paper while keeping colored ink/watermarks.
+      final scale = (lBytes[i] >= 246 && cSq < 42.25) ? 0.15 : 1.25;
+      aOutBytes[i] = (128.0 + da * scale).round().clamp(0, 255);
+      bOutBytes[i] = (128.0 + db * scale).round().clamp(0, 255);
+    }
+
+    aOut = cv.Mat.fromList(h, w, cv.MatType.CV_8UC1, aOutBytes);
+    bOut = cv.Mat.fromList(h, w, cv.MatType.CV_8UC1, bOutBytes);
+    mergedVec = cv.VecMat.fromList([lOut, aOut, bOut]);
+    mergedLab = cv.merge(mergedVec);
+    bgrOut = cv.cvtColor(mergedLab, cv.COLOR_Lab2BGR);
+    return _applyUnsharpMask(bgrOut, postSigma, 0.35);
   } finally {
-    stretched?.dispose();
-    merged?.dispose();
-    cleanedVec?.dispose();
-    for (final c in cleaned) {
-      c.dispose();
-    }
-    if (channels != null) {
-      for (var i = 0; i < channels.length; i++) {
-        channels[i].dispose();
+    bgrOut?.dispose();
+    mergedLab?.dispose();
+    mergedVec?.dispose();
+    bOut?.dispose();
+    aOut?.dispose();
+    bBg?.dispose();
+    aBg?.dispose();
+    lOut?.dispose();
+    normL?.dispose();
+    if (labChannels != null) {
+      for (var i = 0; i < labChannels.length; i++) {
+        labChannels[i].dispose();
       }
-      channels.dispose();
+      labChannels.dispose();
     }
+    lab?.dispose();
+    bgrConverted?.dispose();
+    singleToned?.dispose();
+    singleClean?.dispose();
+    lutMat?.dispose();
+  }
+}
+
+Uint8List _buildMagicColorToneLut() {
+  final lut = Uint8List(256);
+  for (var i = 0; i < 256; i++) {
+    if (i <= 42) {
+      lut[i] = 0;
+    } else if (i >= 235) {
+      lut[i] = 255;
+    } else {
+      final t = (i - 42.0) / 193.0;
+      final num = math.pow(t, 2.05).toDouble();
+      final den = num + math.pow(1.0 - t, 1.15).toDouble() * 0.48;
+      lut[i] = (255.0 * num / den).round().clamp(0, 255);
+    }
+  }
+  return lut;
+}
+
+cv.Mat _estimateChromaTint(cv.Mat ch) {
+  final w = ch.cols;
+  final h = ch.rows;
+  final longSide = math.max(w, h);
+  final sw = longSide > 64 ? math.max(8, (w * 64.0 / longSide).round()) : w;
+  final sh = longSide > 64 ? math.max(8, (h * 64.0 / longSide).round()) : h;
+
+  cv.Mat? small;
+  cv.Mat? blurred;
+  cv.Mat? clamped;
+  try {
+    small = (sw == w && sh == h)
+        ? ch.clone()
+        : cv.resize(ch, (sw, sh), interpolation: cv.INTER_AREA);
+    final minDim = math.min(sw, sh);
+    final medK = minDim >= 3
+        ? math.min(15, minDim.isOdd ? minDim : minDim - 1)
+        : 1;
+    final cv.Mat medSource;
+    if (medK >= 3) {
+      blurred = cv.medianBlur(small, medK);
+      medSource = blurred;
+    } else {
+      medSource = small;
+    }
+
+    final bytes = _extractBytes(medSource, 1);
+    for (var i = 0; i < bytes.length; i++) {
+      bytes[i] = bytes[i].clamp(110, 146);
+    }
+    clamped = cv.Mat.fromList(sh, sw, cv.MatType.CV_8UC1, bytes);
+    return (sw == w && sh == h)
+        ? clamped.clone()
+        : cv.resize(clamped, (w, h), interpolation: cv.INTER_LINEAR);
+  } finally {
+    clamped?.dispose();
+    blurred?.dispose();
+    small?.dispose();
   }
 }
 
@@ -334,6 +484,12 @@ cv.Mat? _detectExteriorBackgroundMask(cv.Mat src) {
 
     final centerIdx = (ph ~/ 2) * pw + (pw ~/ 2);
     if (fill.mask[centerIdx] != 0) {
+      return null;
+    }
+
+    // Reject fragmented multi-color patterned cloth blobs along borders (e.g. floral fabric).
+    if (_countBorderMaskRuns(fill.mask, pw, ph) > 4 ||
+        _maskedLStdDev(labBytes, fill.mask, fill.extCount) > 28.0) {
       return null;
     }
 
@@ -609,4 +765,65 @@ int _percentileFromHist(Int32List hist, int totalCount, double q) {
     }
   }
   return 255;
+}
+
+int _countBorderMaskRuns(Uint8List mask, int pw, int ph) {
+  if (pw <= 0 || ph <= 0) return 0;
+  var runs = 0;
+  var prev = false;
+  var first = false;
+  var initialized = false;
+
+  void visit(int x, int y) {
+    final cur = mask[y * pw + x] != 0;
+    if (!initialized) {
+      first = cur;
+      initialized = true;
+    }
+    if (cur && !prev) {
+      runs++;
+    }
+    prev = cur;
+  }
+
+  for (var x = 0; x < pw; x++) {
+    visit(x, 0);
+  }
+  for (var y = 1; y < ph; y++) {
+    visit(pw - 1, y);
+  }
+  if (ph > 1) {
+    for (var x = pw - 2; x >= 0; x--) {
+      visit(x, ph - 1);
+    }
+  }
+  if (pw > 1) {
+    for (var y = ph - 2; y >= 1; y--) {
+      visit(0, y);
+    }
+  }
+
+  if (runs > 1 && first && prev) {
+    runs--;
+  }
+  return runs;
+}
+
+double _maskedLStdDev(Uint8List labBytes, Uint8List mask, int extCount) {
+  if (extCount <= 1) return 0.0;
+  var sum = 0.0;
+  for (var i = 0; i < mask.length; i++) {
+    if (mask[i] != 0) {
+      sum += labBytes[i * 3];
+    }
+  }
+  final mean = sum / extCount;
+  var sumSq = 0.0;
+  for (var i = 0; i < mask.length; i++) {
+    if (mask[i] != 0) {
+      final d = labBytes[i * 3] - mean;
+      sumSq += d * d;
+    }
+  }
+  return math.sqrt(sumSq / extCount);
 }

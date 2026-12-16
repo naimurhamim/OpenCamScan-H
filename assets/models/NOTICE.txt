@@ -1,0 +1,37 @@
+DocAligner Corner Detection Model (lcnet100_h_e_bifpn_256_fp32.onnx)
+Source: https://github.com/DocsaidLab/DocAligner
+Package: docaligner_docsaid 1.1.1 (Apache License 2.0)
+
+Modified: static BiFPN constant-weight subgraphs folded via ONNX Runtime
+ORT_ENABLE_BASIC and 20 BiFPN Einsum weighted-sum nodes rewritten to equivalent
+4D Mul+Add ops for OpenCV 4.13 DNN compatibility (numerically identical within
+2.2e-6).
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+--------------------------------------------------------------------------------
+
+UVDoc Unwarping Grid Model (uvdoc_grid.onnx)
+Source: https://github.com/tanguymagne/UVDoc / https://github.com/fredcallagan/uvdoc-grid-onnx
+Licenses: MIT License (model export) / ETH Zurich UVDoc research release terms
+
+--------------------------------------------------------------------------------
+
+PP-LCNet Document Orientation Model (doc_ori.onnx)
+Source: https://huggingface.co/PaddlePaddle/PP-LCNet_x1_0_doc_ori / PaddleOCR
+License: Apache License 2.0
+
+Modified: BatchNormalization folded into Conv via ONNX Runtime ORT_ENABLE_BASIC,
+dynamic Shape/Slice/Concat/Reshape flatten replaced with static Flatten(axis=1),
+and exported as ONNX opset 11 with static input [1,3,224,224] for OpenCV 4.13 DNN
+compatibility (numerically identical within 4e-7).

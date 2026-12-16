@@ -102,6 +102,12 @@ class _FilterScreenState extends State<FilterScreen> {
 
     try {
       final engine = context.read<ScannerEngine>();
+      var autoFlatten = true;
+      try {
+        autoFlatten = context.read<SettingsProvider>().autoFlatten;
+      } on ProviderNotFoundException {
+        autoFlatten = true;
+      }
       if (_sessionPreviewFile == null) {
         final tmpDir = await getTemporaryDirectory();
         _sessionPreviewFile =
@@ -116,6 +122,7 @@ class _FilterScreenState extends State<FilterScreen> {
         _brightness,
         _contrast,
         outPath,
+        autoFlatten: autoFlatten,
       );
       await FileImage(File(outPath)).evict();
       if (!mounted || seq != _renderSeq) return;

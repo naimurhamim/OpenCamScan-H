@@ -231,6 +231,38 @@ class MeScreen extends StatelessWidget {
                 value: settings.autoCapture,
                 onChanged: (v) => unawaited(settings.setAutoCapture(v)),
               ),
+              const Divider(height: AppSpacing.md),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Auto-flatten curved pages',
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  'Automatically straighten bent books and folded sheets.',
+                  style: textTheme.bodySmall,
+                ),
+                value: settings.autoFlatten,
+                onChanged: (v) => unawaited(settings.setAutoFlatten(v)),
+              ),
+              const Divider(height: AppSpacing.md),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Auto-orient pages',
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  'Automatically rotate sideways or upside-down scans upright.',
+                  style: textTheme.bodySmall,
+                ),
+                value: settings.autoRotate,
+                onChanged: (v) => unawaited(settings.setAutoRotate(v)),
+              ),
               const Divider(height: AppSpacing.xl),
               Text(
                 'Default Filter',

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -7,6 +8,9 @@ import 'package:opencamscan/models/filter_type.dart';
 import 'package:opencamscan/scanner/detector.dart';
 import 'package:opencamscan/scanner/enhancer.dart';
 import 'package:opencamscan/scanner/geometry.dart';
+import 'package:opencamscan/scanner/ml_corner_detector.dart';
+import 'package:opencamscan/scanner/ml_dewarper.dart';
+import 'package:opencamscan/scanner/ml_orientation_detector.dart';
 import 'package:opencamscan/scanner/opencv_engine.dart';
 import 'package:opencamscan/scanner/quad_tracker.dart';
 import 'package:opencamscan/scanner/warper.dart';
@@ -679,6 +683,259 @@ void main() {
               expect(ch, greaterThan(195));
             }
             expect(out.atPixel(404, 300).first, lessThan(90));
+          } finally {
+            out.dispose();
+          }
+        } finally {
+          page.dispose();
+        }
+      },
+    );
+
+    test(
+      'MlCornerDetector locates document on white-and-red floral patterned background',
+      () {
+        final modelFile = File(MlCornerDetector.assetPath);
+        expect(modelFile.existsSync(), isTrue);
+
+        const w = 600;
+        const h = 800;
+        final scene = cv.Mat.create(rows: h, cols: w, r: 204, g: 196, b: 192);
+        for (var gy = 20; gy < h; gy += 44) {
+          for (var gx = 20; gx < w; gx += 44) {
+            cv.circle(scene, cv.Point(gx, gy), 14, cv.Scalar(40, 36, 165, 255), thickness: -1);
+            cv.circle(scene, cv.Point(gx + 10, gy - 8), 8, cv.Scalar(115, 110, 195, 255), thickness: -1);
+            cv.circle(scene, cv.Point(gx + 16, gy + 12), 7, cv.Scalar(48, 102, 52, 255), thickness: -1);
+          }
+        }
+
+        const truthNorm = Quad(
+          tl: Offset(0.14, 0.12),
+          tr: Offset(0.86, 0.14),
+          br: Offset(0.88, 0.86),
+          bl: Offset(0.12, 0.84),
+        );
+        final truthPx = truthNorm.toPixels(w.toDouble(), h.toDouble());
+        final shadowPx = Quad(
+          tl: truthPx.tl + const Offset(5, 5),
+          tr: truthPx.tr + const Offset(5, 5),
+          br: truthPx.br + const Offset(5, 5),
+          bl: truthPx.bl + const Offset(5, 5),
+        );
+        _drawQuadDocument(scene, shadowPx, cv.Scalar(126, 128, 132, 255));
+        _drawQuadDocument(scene, truthPx, cv.Scalar(242, 242, 244, 255));
+        for (var row = 0; row < 12; row++) {
+          final bar = cv.Mat.fromMat(scene, roi: cv.Rect(140, 170 + row * 40, 320, 6));
+          bar.setTo(cv.Scalar(30, 32, 36, 255));
+          bar.dispose();
+        }
+
+        final detector = MlCornerDetector.fromFile(modelFile.path);
+        final m1 = cv.Mat.zeros(256, 256, cv.MatType.CV_8UC1);
+        final m2 = cv.Mat.zeros(256, 256, cv.MatType.CV_8UC1);
+        cv.VecVecPoint? pts1;
+        cv.VecVecPoint? pts2;
+        try {
+          final detected = detector.detect(scene);
+          expect(detected, isNotNull);
+          List<cv.Point> polyPts(Quad q) => [
+                for (final p in q.clamped().points)
+                  cv.Point((p.dx * 256).round(), (p.dy * 256).round()),
+              ];
+          pts1 = cv.VecVecPoint.fromList([polyPts(detected!)]);
+          pts2 = cv.VecVecPoint.fromList([polyPts(truthNorm)]);
+          cv.fillPoly(m1, pts1, cv.Scalar.all(1));
+          cv.fillPoly(m2, pts2, cv.Scalar.all(1));
+          final d1 = m1.data;
+          final d2 = m2.data;
+          var inter = 0;
+          var union = 0;
+          for (var i = 0; i < 256 * 256; i++) {
+            final v1 = d1[i] != 0;
+            final v2 = d2[i] != 0;
+            if (v1 && v2) inter++;
+            if (v1 || v2) union++;
+          }
+          expect(inter / union, greaterThan(0.85));
+        } finally {
+          pts2?.dispose();
+          pts1?.dispose();
+          m2.dispose();
+          m1.dispose();
+          detector.dispose();
+          scene.dispose();
+        }
+      },
+    );
+
+    test(
+      'Magic Color preserves faint pink watermark while whitening paper and darkening ink',
+      () {
+        const w = 600;
+        const h = 800;
+        final page = cv.Mat.create(rows: h, cols: w, r: 238, g: 236, b: 234);
+
+        final wm = cv.Mat.fromMat(page, roi: cv.Rect(140, 320, 320, 18));
+        wm.setTo(cv.Scalar(212, 204, 232, 255));
+        wm.dispose();
+
+        final text = cv.Mat.fromMat(page, roi: cv.Rect(140, 200, 320, 10));
+        text.setTo(cv.Scalar(32, 34, 38, 255));
+        text.dispose();
+
+        try {
+          final out = enhanceDocument(page, filter: FilterType.magicColor);
+          try {
+            for (final ch in out.atPixel(100, 300)) {
+              expect(ch, greaterThan(240), reason: 'paper should snap cleanly to white');
+            }
+            expect(out.atPixel(205, 300).first, lessThan(80), reason: 'text should be crisp dark');
+            final wmPx = out.atPixel(329, 300);
+            expect(wmPx[2] - wmPx[1], greaterThanOrEqualTo(10), reason: 'pink watermark hue must survive');
+          } finally {
+            out.dispose();
+          }
+        } finally {
+          page.dispose();
+        }
+      },
+    );
+
+    test(
+      'Magic Color does not paint black blobs on fragmented white-and-red patterned borders',
+      () {
+        const w = 600;
+        const h = 800;
+        final page = cv.Mat.create(rows: h, cols: w, r: 232, g: 230, b: 228);
+
+        final spots = <(int, int)>[];
+        for (var k = 0; k < 5; k++) {
+          final y = 50 + k * 155;
+          spots.add((22, y));
+          spots.add((w - 22, y + 35));
+        }
+        for (var k = 0; k < 4; k++) {
+          final x = 90 + k * 140;
+          spots.add((x, 22));
+          spots.add((x, h - 22));
+        }
+        for (var idx = 0; idx < spots.length; idx++) {
+          final (cx, cy) = spots[idx];
+          final col = idx.isEven
+              ? cv.Scalar(42, 38, 172, 255)
+              : cv.Scalar(52, 118, 58, 255);
+          cv.circle(page, cv.Point(cx, cy), 18, col, thickness: -1);
+        }
+
+        final text = cv.Mat.fromMat(page, roi: cv.Rect(150, 380, 300, 10));
+        text.setTo(cv.Scalar(28, 30, 34, 255));
+        text.dispose();
+
+        try {
+          final out = enhanceDocument(page, filter: FilterType.magicColor);
+          try {
+            for (final (cx, cy) in spots) {
+              final px = out.atPixel(cy, cx);
+              final maxCh = math.max(px[0], math.max(px[1], px[2]));
+              expect(maxCh, greaterThan(40), reason: 'patterned border spot at ($cx,$cy) should not turn black');
+            }
+          } finally {
+            out.dispose();
+          }
+        } finally {
+          page.dispose();
+        }
+      },
+    );
+
+    test(
+      'MlDewarper loads UVDoc model and leaves flat synthetic page untouched',
+      () {
+        final modelFile = File(MlDewarper.assetPath);
+        expect(modelFile.existsSync(), isTrue);
+
+        const w = 640;
+        const h = 880;
+        final scene = cv.Mat.create(rows: h, cols: w, r: 90, g: 82, b: 74);
+        const pageTruth = Quad(
+          tl: Offset(76, 84),
+          tr: Offset(564, 84),
+          br: Offset(564, 796),
+          bl: Offset(76, 796),
+        );
+        _drawQuadDocument(scene, pageTruth, cv.Scalar(244, 244, 242, 255));
+        for (var row = 0; row < 10; row++) {
+          final bar = cv.Mat.fromMat(scene, roi: cv.Rect(130, 150 + row * 56, 380, 7));
+          bar.setTo(cv.Scalar(28, 30, 34, 255));
+          bar.dispose();
+        }
+
+        final dewarper = MlDewarper.fromFile(modelFile.path);
+        try {
+          final curvature = dewarper.measureCurvature(scene);
+          expect(curvature, isNotNull);
+          expect(curvature!, lessThan(MlDewarper.defaultCurvatureThreshold));
+          expect(dewarper.dewarpIfCurved(scene), isNull);
+        } finally {
+          dewarper.dispose();
+          scene.dispose();
+        }
+      },
+    );
+
+    test(
+      'MlOrientationDetector loads DocOri model and predicts valid rotation class',
+      () {
+        final modelFile = File(MlOrientationDetector.assetPath);
+        expect(modelFile.existsSync(), isTrue);
+
+        const w = 520;
+        const h = 720;
+        final page = cv.Mat.create(rows: h, cols: w, r: 245, g: 245, b: 243);
+        for (var row = 0; row < 11; row++) {
+          final bar = cv.Mat.fromMat(
+            page,
+            roi: cv.Rect(64, 88 + row * 50, row == 0 ? 220 : 392, row == 0 ? 12 : 7),
+          );
+          bar.setTo(cv.Scalar(26, 28, 32, 255));
+          bar.dispose();
+        }
+
+        final detector = MlOrientationDetector.fromFile(modelFile.path);
+        try {
+          final res = detector.detect(page);
+          expect(res.clockwiseTurns, inInclusiveRange(0, 3));
+          expect(res.predictedClass, inInclusiveRange(0, 3));
+          expect(res.confidence, inInclusiveRange(0.0, 1.0));
+        } finally {
+          detector.dispose();
+          page.dispose();
+        }
+      },
+    );
+
+    test(
+      'Magic Color v3 darkens fine shadowed ink under veiling glare without haloing',
+      () {
+        const w = 640;
+        const h = 840;
+        // Simulate shadowed low-contrast book page with veiling glare (bg ~136, ink ~86).
+        final page = cv.Mat.create(rows: h, cols: w, r: 136, g: 134, b: 132);
+        final thinLine = cv.Mat.fromMat(page, roi: cv.Rect(120, 260, 400, 3));
+        thinLine.setTo(cv.Scalar(82, 84, 88, 255));
+        thinLine.dispose();
+
+        try {
+          final out = enhanceDocument(page, filter: FilterType.magicColor);
+          try {
+            for (final ch in out.atPixel(120, 320)) {
+              expect(ch, greaterThan(240), reason: 'shadowed paper must whiten cleanly');
+            }
+            expect(
+              out.atPixel(261, 320).first,
+              lessThan(75),
+              reason: 'fine shadowed ink must darken sharply under Magic Color v3',
+            );
           } finally {
             out.dispose();
           }

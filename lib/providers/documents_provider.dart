@@ -419,6 +419,7 @@ class DocumentsProvider extends ChangeNotifier {
     int? rotation,
     double? brightness,
     double? contrast,
+    bool autoFlatten = false,
   }) async {
     final idx = _documents.indexWhere((d) => d.id == docId);
     if (idx < 0) return;
@@ -443,6 +444,7 @@ class DocumentsProvider extends ChangeNotifier {
       updatedPage.brightness,
       updatedPage.contrast,
       updatedPage.processedPath,
+      autoFlatten: autoFlatten,
     );
     await _storage.refreshPageThumbAndCache(updatedPage, _engine);
 

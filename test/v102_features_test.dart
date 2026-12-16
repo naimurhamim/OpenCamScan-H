@@ -408,8 +408,9 @@ class _NoopScannerEngine extends ScannerEngine {
     FilterType filter,
     double brightness,
     double contrast,
-    String outPath,
-  ) async =>
+    String outPath, {
+    bool autoFlatten = false,
+  }) async =>
       outPath;
 
   @override

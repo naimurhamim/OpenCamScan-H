@@ -8,6 +8,8 @@ import '../models/pdf_options.dart';
 class SettingsProvider extends ChangeNotifier {
   static const String _themeModeKey = 'settings.theme_mode';
   static const String _autoCaptureKey = 'settings.live_auto_detect';
+  static const String _autoFlattenKey = 'settings.auto_flatten';
+  static const String _autoRotateKey = 'settings.auto_rotate';
   static const String _shutterSoundKey = 'settings.shutter_sound';
   static const String _antiShakeKey = 'settings.anti_shake';
   static const String _defaultFilterKey = 'settings.default_filter';
@@ -16,6 +18,8 @@ class SettingsProvider extends ChangeNotifier {
 
   ThemeMode _themeMode = ThemeMode.system;
   bool _autoCapture = false;
+  bool _autoFlatten = true;
+  bool _autoRotate = true;
   bool _shutterSound = true;
   bool _antiShake = true;
   FilterType _defaultFilter = FilterType.magicColor;
@@ -25,6 +29,8 @@ class SettingsProvider extends ChangeNotifier {
 
   ThemeMode get themeMode => _themeMode;
   bool get autoCapture => _autoCapture;
+  bool get autoFlatten => _autoFlatten;
+  bool get autoRotate => _autoRotate;
   bool get shutterSound => _shutterSound;
   bool get antiShake => _antiShake;
   FilterType get defaultFilter => _defaultFilter;
@@ -39,6 +45,8 @@ class SettingsProvider extends ChangeNotifier {
       _themeMode = ThemeMode.values[modeIdx];
     }
     _autoCapture = prefs.getBool(_autoCaptureKey) ?? false;
+    _autoFlatten = prefs.getBool(_autoFlattenKey) ?? true;
+    _autoRotate = prefs.getBool(_autoRotateKey) ?? true;
     _shutterSound = prefs.getBool(_shutterSoundKey) ?? true;
     _antiShake = prefs.getBool(_antiShakeKey) ?? true;
     _defaultFilter = FilterType.fromName(prefs.getString(_defaultFilterKey));
@@ -64,6 +72,22 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_autoCaptureKey, enabled);
+  }
+
+  Future<void> setAutoFlatten(bool enabled) async {
+    if (_autoFlatten == enabled) return;
+    _autoFlatten = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_autoFlattenKey, enabled);
+  }
+
+  Future<void> setAutoRotate(bool enabled) async {
+    if (_autoRotate == enabled) return;
+    _autoRotate = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_autoRotateKey, enabled);
   }
 
   Future<void> setShutterSound(bool enabled) async {

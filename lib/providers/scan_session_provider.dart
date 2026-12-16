@@ -20,6 +20,7 @@ class StagedScanPage {
     required this.rotation,
     required this.brightness,
     required this.contrast,
+    this.autoFlatten = true,
     this.isProcessing = false,
     this.version = 0,
   });
@@ -33,6 +34,7 @@ class StagedScanPage {
   final int rotation;
   final double brightness;
   final double contrast;
+  final bool autoFlatten;
   final bool isProcessing;
   final int version;
 
@@ -57,6 +59,7 @@ class StagedScanPage {
     int? rotation,
     double? brightness,
     double? contrast,
+    bool? autoFlatten,
     bool? isProcessing,
     int? version,
   }) {
@@ -70,6 +73,7 @@ class StagedScanPage {
       rotation: rotation ?? this.rotation,
       brightness: brightness ?? this.brightness,
       contrast: contrast ?? this.contrast,
+      autoFlatten: autoFlatten ?? this.autoFlatten,
       isProcessing: isProcessing ?? this.isProcessing,
       version: version ?? this.version,
     );
@@ -203,6 +207,8 @@ class ScanSessionProvider extends ChangeNotifier {
     required ScannerEngine engine,
     required FilterType defaultFilter,
     Quad? liveQuad,
+    bool autoFlatten = true,
+    bool autoRotate = true,
   }) {
     final page = StagedScanPage(
       id: _uuid.v4(),
@@ -214,6 +220,7 @@ class ScanSessionProvider extends ChangeNotifier {
       rotation: 0,
       brightness: 0.0,
       contrast: 1.0,
+      autoFlatten: autoFlatten,
       isProcessing: true,
       version: 0,
     );
@@ -225,6 +232,7 @@ class ScanSessionProvider extends ChangeNotifier {
         pageId: page.id,
         engine: engine,
         detectEdges: true,
+        detectOrientation: autoRotate,
         fallbackQuad: liveQuad,
       ),
     );
@@ -270,6 +278,8 @@ class ScanSessionProvider extends ChangeNotifier {
     required String newOriginalPath,
     required ScannerEngine engine,
     required FilterType defaultFilter,
+    bool autoFlatten = true,
+    bool autoRotate = true,
   }) {
     if (index < 0 || index >= _pages.length) return Future.value();
     final current = _pages[index];
@@ -283,6 +293,7 @@ class ScanSessionProvider extends ChangeNotifier {
       rotation: 0,
       brightness: 0.0,
       contrast: 1.0,
+      autoFlatten: autoFlatten,
       isProcessing: true,
       version: current.version + 1,
     );
@@ -292,6 +303,7 @@ class ScanSessionProvider extends ChangeNotifier {
       pageId: replacement.id,
       engine: engine,
       detectEdges: true,
+      detectOrientation: autoRotate,
     );
   }
 
@@ -329,6 +341,7 @@ class ScanSessionProvider extends ChangeNotifier {
     required String pageId,
     required ScannerEngine engine,
     required bool detectEdges,
+    bool detectOrientation = false,
     Quad? fallbackQuad,
   }) {
     final token = (_tokens[pageId] ?? 0) + 1;
@@ -340,6 +353,7 @@ class ScanSessionProvider extends ChangeNotifier {
       token: token,
       engine: engine,
       detectEdges: detectEdges,
+      detectOrientation: detectOrientation,
       fallbackQuad: fallbackQuad,
     ).whenComplete(() {
       if (identical(_inFlight[pageId], job)) {
@@ -356,6 +370,7 @@ class ScanSessionProvider extends ChangeNotifier {
     required int token,
     required ScannerEngine engine,
     required bool detectEdges,
+    required bool detectOrientation,
     Quad? fallbackQuad,
   }) async {
     String? newProcPath;
@@ -377,6 +392,19 @@ class ScanSessionProvider extends ChangeNotifier {
         resolvedQuad = detected ?? fallbackQuad ?? Quad.fullInset(0.05);
       }
 
+      var resolvedRotation = initialPage.rotation;
+      if (detectOrientation) {
+        try {
+          resolvedRotation = await engine.detectOrientation(
+            initialPage.originalPath,
+            resolvedQuad,
+          );
+        } catch (e) {
+          debugPrint('Background orientation detect error: $e');
+        }
+        if (findPageById(pageId) == null || _tokens[pageId] != token) return;
+      }
+
       final pageSnapshot = findPageById(pageId);
       if (pageSnapshot == null || _tokens[pageId] != token) return;
 
@@ -390,11 +418,12 @@ class ScanSessionProvider extends ChangeNotifier {
       await engine.process(
         pageSnapshot.originalPath,
         resolvedQuad,
-        pageSnapshot.rotation,
+        resolvedRotation,
         pageSnapshot.filter,
         pageSnapshot.brightness,
         pageSnapshot.contrast,
         newProcPath,
+        autoFlatten: pageSnapshot.autoFlatten,
       );
       if (findPageById(pageId) == null || _tokens[pageId] != token) {
         await _deleteTempFileIfOwned(newProcPath);
@@ -417,6 +446,7 @@ class ScanSessionProvider extends ChangeNotifier {
 
       _pages[latestIdx] = current.copyWith(
         quad: resolvedQuad,
+        rotation: resolvedRotation,
         processedPath: newProcPath,
         thumbPath: newThumbPath,
         isProcessing: false,

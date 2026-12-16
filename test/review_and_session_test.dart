@@ -31,9 +31,12 @@ class _FakeScannerEngine extends ScannerEngine {
   );
   Completer<void>? processGate;
   int detectCallCount = 0;
+  int detectOrientationCallCount = 0;
+  int detectedRotation = 0;
   int processCallCount = 0;
   final List<FilterType> processedFilters = [];
   final List<int> processedRotations = [];
+  final List<bool> processedAutoFlatten = [];
 
   @override
   Future<Quad?> detectGray(Uint8List gray, int w, int h) async => detectedQuad;
@@ -45,6 +48,12 @@ class _FakeScannerEngine extends ScannerEngine {
   }
 
   @override
+  Future<int> detectOrientation(String srcPath, Quad quad) async {
+    detectOrientationCallCount++;
+    return detectedRotation;
+  }
+
+  @override
   Future<String> process(
     String srcPath,
     Quad quad,
@@ -52,11 +61,13 @@ class _FakeScannerEngine extends ScannerEngine {
     FilterType filter,
     double brightness,
     double contrast,
-    String outPath,
-  ) async {
+    String outPath, {
+    bool autoFlatten = false,
+  }) async {
     processCallCount++;
     processedFilters.add(filter);
     processedRotations.add(rotation);
+    processedAutoFlatten.add(autoFlatten);
     if (processGate != null && !processGate!.isCompleted) {
       await processGate!.future;
     }
@@ -84,14 +95,20 @@ void main() {
       expect(provider.shutterSound, isTrue);
       expect(provider.antiShake, isTrue);
       expect(provider.autoCapture, isFalse);
+      expect(provider.autoFlatten, isTrue);
+      expect(provider.autoRotate, isTrue);
 
       await provider.setShutterSound(false);
       await provider.setAntiShake(false);
+      await provider.setAutoFlatten(false);
+      await provider.setAutoRotate(false);
 
       final reloaded = SettingsProvider();
       await reloaded.load();
       expect(reloaded.shutterSound, isFalse);
       expect(reloaded.antiShake, isFalse);
+      expect(reloaded.autoFlatten, isFalse);
+      expect(reloaded.autoRotate, isFalse);
     });
   });
 
@@ -219,6 +236,46 @@ void main() {
       expect(savedDoc.title, 'Physics Assignment 3');
       expect(savedDoc.pages, hasLength(2));
       expect(session.pages, isEmpty);
+    });
+
+    test('applies autoRotate and autoFlatten on capture without overriding manual rotation', () async {
+      final tmp = await Directory.systemTemp.createTemp('opencamscan_autoorient_');
+      addTearDown(() async {
+        if (tmp.existsSync()) await tmp.delete(recursive: true);
+      });
+
+      final orig = File('${tmp.path}/raw_sideways.jpg')
+        ..writeAsBytesSync(_kTinyPngBytes);
+      final engine = _FakeScannerEngine()..detectedRotation = 1;
+      final session = ScanSessionProvider(tempDirProvider: () async => tmp)
+        ..startSession();
+
+      final staged = session.stageAndProcessCapture(
+        originalPath: orig.path,
+        engine: engine,
+        defaultFilter: FilterType.magicColor,
+        autoFlatten: true,
+        autoRotate: true,
+      );
+      await session.waitForAllProcessed();
+
+      final processed = session.findPageById(staged.id)!;
+      expect(processed.rotation, 1);
+      expect(processed.autoFlatten, isTrue);
+      expect(engine.detectOrientationCallCount, 1);
+      expect(engine.processedRotations, [1]);
+      expect(engine.processedAutoFlatten, [true]);
+
+      // Manual rotation must NOT re-trigger auto-orientation or get overwritten.
+      await session.reprocessPage(
+        pageId: staged.id,
+        engine: engine,
+        rotation: 2,
+      );
+      expect(session.findPageById(staged.id)!.rotation, 2);
+      expect(engine.detectOrientationCallCount, 1);
+      expect(engine.processedRotations, [1, 2]);
+      expect(engine.processedAutoFlatten, [true, true]);
     });
   });
 

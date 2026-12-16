@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../models/scan_document.dart';
 import '../providers/documents_provider.dart';
 import '../providers/scan_session_provider.dart';
+import '../providers/settings_provider.dart';
 import '../scanner/scanner_engine.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/scan_line_overlay.dart';
@@ -117,6 +118,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         0.0,
         1.0,
         outPath,
+        autoFlatten: page.autoFlatten,
       );
 
       if (!mounted) return;
@@ -220,14 +222,25 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _compareLoading = false;
     });
     final engine = context.read<ScannerEngine>();
+    final settings = _maybeSettings(context);
     unawaited(
       session.retakePageAt(
         index: idx,
         newOriginalPath: newPath,
         engine: engine,
         defaultFilter: page.filter,
+        autoFlatten: settings?.autoFlatten ?? page.autoFlatten,
+        autoRotate: settings?.autoRotate ?? true,
       ),
     );
+  }
+
+  SettingsProvider? _maybeSettings(BuildContext context) {
+    try {
+      return context.read<SettingsProvider>();
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 
   void _rotateLeft(ScanSessionProvider session, StagedScanPage page) {

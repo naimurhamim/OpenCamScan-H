@@ -14,6 +14,9 @@ abstract class ScannerEngine {
   /// Detects a normalized [0..1] document quad from an image file on disk.
   Future<Quad?> detectImageFile(String path);
 
+  /// Detects clockwise 90° turns (`0..3`) needed to orient the cropped document upright.
+  Future<int> detectOrientation(String srcPath, Quad quad) async => 0;
+
   /// Warps, enhances, adjusts brightness/contrast, rotates, and writes a JPEG to [outPath].
   Future<String> process(
     String srcPath,
@@ -22,8 +25,9 @@ abstract class ScannerEngine {
     FilterType filter,
     double brightness,
     double contrast,
-    String outPath,
-  );
+    String outPath, {
+    bool autoFlatten = false,
+  });
 
   /// Generates a resized JPEG thumbnail at [outPath] whose longest side <= [maxSide].
   Future<void> thumbnail(String src, String out, int maxSide);

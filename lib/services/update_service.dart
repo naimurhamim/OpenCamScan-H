@@ -406,7 +406,7 @@ class UpdateService {
     } catch (_) {
       // Fallback when platform channel is unavailable (e.g., widget tests).
     }
-    return '1.0.2';
+    return '1.0.3';
   }
 
   static Future<void> checkForUpdate(

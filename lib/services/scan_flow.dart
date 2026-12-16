@@ -67,7 +67,7 @@ abstract final class ScanFlow {
     if (picked == null || !context.mounted) return;
 
     final engine = context.read<ScannerEngine>();
-    final defaultFilter = context.read<SettingsProvider>().defaultFilter;
+    final settings = context.read<SettingsProvider>();
     final session = context.read<ScanSessionProvider>();
     session.startSession(
       targetDocumentId: targetDocumentId,
@@ -77,7 +77,9 @@ abstract final class ScanFlow {
     session.stageAndProcessCapture(
       originalPath: picked.path,
       engine: engine,
-      defaultFilter: defaultFilter,
+      defaultFilter: settings.defaultFilter,
+      autoFlatten: settings.autoFlatten,
+      autoRotate: settings.autoRotate,
     );
 
     await _openReviewFromSession(
@@ -277,14 +279,16 @@ abstract final class ScanFlow {
     CameraScanMode mode,
   ) async {
     final engine = camContext.read<ScannerEngine>();
-    final defaultFilter = camContext.read<SettingsProvider>().defaultFilter;
+    final settings = camContext.read<SettingsProvider>();
     final session = camContext.read<ScanSessionProvider>();
 
     session.stageAndProcessCapture(
       originalPath: imagePath,
       engine: engine,
-      defaultFilter: defaultFilter,
+      defaultFilter: settings.defaultFilter,
       liveQuad: liveQuad,
+      autoFlatten: settings.autoFlatten,
+      autoRotate: settings.autoRotate,
     );
 
     if (mode == CameraScanMode.batch) {
